@@ -7,7 +7,7 @@ One item at a time. Stages in order; the two gates are stops where you wait for 
 1. **Clarify.** Read `brand/BRAND.md`, `brand/claims.md`, `brand/taste.md`, then the three skills the item needs: `format-<format>`, `register-<register>`, `platform-<platform>`. Fill in everything you can from them. Then ask the human only what still changes the plan, once, in one message, each question with a proposed default so they can answer "defaults". If the prompt contradicts any file, add that as a question with the file's rule as the default. Do not create the item folder yet.
 2. **Plan.** Call `create_item` with a slug. Write `plan.md` from the template below. Before choosing an archetype, run `ledger_query` for recent items of the same format and pick one not used by them, unless the item belongs to a series.
 3. **Gate 1.** Show the plan, ask for approval, wait. Record the answer with `record_gate`. If rejected with changes, edit `plan.md` and ask again. After approval the plan is frozen.
-4. **Draft and produce.** Write the copy into `copy/`. Any intermediate material goes into `work/`.
+4. **Draft and produce.** Write the copy into `copy/`, following the plan's outline part by part. Any intermediate material goes into `work/`.
 5. **Check.** Verify every acceptance criterion in the plan and every hard limit in the platform skill. Write `checks/report.md`: one line per criterion, pass or fail, and the fix applied for any fail.
 6. **Gate 2.** Show the final copy and the check report, ask for approval, wait. Record with `record_gate`. If rejected, fix, re-check, ask again.
 7. **Publish.** The human posts by hand. Tell them exactly which file to post. When they report back the post URL, record it with `record_gate` using gate `posted`.
@@ -55,8 +55,11 @@ Two sentences.
 ## Concept
 The archetype and the one idea the piece carries. Why this angle.
 
+## Outline
+One line per part, in order: the job of that part and the point it makes. Points, not finished sentences; the hook may be quoted as a candidate line. The format skill says what the parts are for this format.
+
 ## Acceptance criteria
-- Numbered, checkable lines. Each one is verified in Check.
+- Numbered, checkable lines. Each one is verified in Check. They refer to the outline's parts, so Check confirms the copy follows the approved structure in order.
 
 ## Open questions
 Anything unresolved, or "none".

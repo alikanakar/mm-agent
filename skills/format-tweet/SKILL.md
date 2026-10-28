@@ -21,13 +21,17 @@ Use a thread when one idea needs more than one beat; never to pad a single idea.
 - One beat per post; no "continued" lines. Numbering is optional and, if used, goes at the end of the line.
 - Write the thread in `copy/x.md` with one post per block, separated by a line containing `---`.
 
+## Outline (in the plan)
+- Single post: two lines, the hook's idea and the payoff's idea.
+- Thread: one line per post, numbered, each with its job (hook, beat, payoff) and the one point it makes. The hook may be quoted as a candidate line; everything else stays a point.
+
 ## Hooks
 Contrarian claim, a specific number, a line of dialogue, a before-and-after in one sentence, a question the reader already has, an admission.
 
 ## Copy rules
 - Say the thing, then stop. Cut every line that only explains the previous line.
 - Verbs over adjectives. The brand's voice rules and avoid-list are in BRAND.md; the register sets person, case and tone.
-- Facts and claims only from `brand/claims.md`.
+- Product facts and claims only from `brand/claims.md`. General statements about the topic are the writer's own and need no source.
 - Read it aloud once; a line that needs a breath in the middle is two lines.
 
 ## Archetypes
@@ -60,5 +64,6 @@ Ask only the ones the brief does not answer. Offer a default for each.
 - Every post under the platform character limit, links counted.
 - Hook line stands alone; in a thread, every post stands alone.
 - One idea per post.
-- Voice and avoid-list from BRAND.md respected; every fact traceable to `brand/claims.md`.
+- Copy follows the plan's outline, part by part, in order.
+- Voice and avoid-list from BRAND.md respected; every product fact traceable to `brand/claims.md`.
 - Archetype differs from the last five items of this format unless in a series.

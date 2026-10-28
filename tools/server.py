@@ -99,14 +99,14 @@ def record_gate(item: str, gate: str, decision: str, note: str = "") -> str:
 
 @mcp.tool()
 def ledger_rebuild(project: str = "closemind") -> str:
-    """Rebuild projects/<project>/ledger.sqlite from the item folders. Tables: items(id, slug, path, format, platform, archetype, idea, series, budget_usd, status) and gates(item_id, ts, gate, decision, hash, note). Safe to run any time."""
+    """Rebuild projects/<project>/ledger.sqlite from the item folders. Tables: items(id, slug, path, format, register, platform, archetype, thread, idea, series, budget_usd, status) and gates(item_id, ts, gate, decision, hash, note). Safe to run any time."""
     p = _project(project)
     db = p / "ledger.sqlite"
     if db.exists():
         db.unlink()
     con = sqlite3.connect(db)
     con.executescript(
-        "CREATE TABLE items(id INTEGER PRIMARY KEY, slug TEXT, path TEXT, format TEXT, platform TEXT, archetype TEXT, idea TEXT, series TEXT, budget_usd REAL, status TEXT);"
+        "CREATE TABLE items(id INTEGER PRIMARY KEY, slug TEXT, path TEXT, format TEXT, register TEXT, platform TEXT, archetype TEXT, thread TEXT, idea TEXT, series TEXT, budget_usd REAL, status TEXT);"
         "CREATE TABLE gates(item_id INTEGER, ts TEXT, gate TEXT, decision TEXT, hash TEXT, note TEXT);"
     )
     n = 0
@@ -116,9 +116,9 @@ def ledger_rebuild(project: str = "closemind") -> str:
         status = f"{gates[-1]['gate']} {gates[-1]['decision']}" if gates else "planned"
         item_id = int(d.name[:4])
         con.execute(
-            "INSERT INTO items VALUES (?,?,?,?,?,?,?,?,?,?)",
-            (item_id, d.name[5:], str(d.relative_to(ROOT)), fm.get("format", ""), fm.get("platform", ""), fm.get("archetype", ""),
-             fm.get("idea", ""), fm.get("series", ""), float(fm.get("budget_usd") or 0), status),
+            "INSERT INTO items VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (item_id, d.name[5:], str(d.relative_to(ROOT)), fm.get("format", ""), fm.get("register", ""), fm.get("platform", ""),
+             fm.get("archetype", ""), fm.get("thread", ""), fm.get("idea", ""), fm.get("series", ""), float(fm.get("budget_usd") or 0), status),
         )
         con.executemany("INSERT INTO gates VALUES (?,?,?,?,?,?)", [(item_id, g["ts"], g["gate"], g["decision"], g["hash"], g["note"]) for g in gates])
         n += 1

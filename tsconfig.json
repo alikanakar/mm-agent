@@ -10,12 +10,13 @@
     "baseUrl": ".",
     "paths": {
       "@/remotion/*": [
-        "src/*"
+        "tools/remotion/*"
       ],
       "@/*": [
-        "src/*"
+        "tools/remotion/*"
       ]
-    }
+    },
+    "allowSyntheticDefaultImports": true
   },
   "include": [
     "tools/remotion/**/*",

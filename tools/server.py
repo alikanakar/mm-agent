@@ -63,10 +63,13 @@ def _gate_lines(log: Path) -> list[dict]:
 @mcp.tool()
 def create_item(slug: str, project: str = "closemind") -> str:
     """Create the next item folder: output/<4-digit id>-<slug>/ with copy/, work/, checks/, results/ and an empty plan.md and log.md. Returns the folder path. Call once per item, before writing the plan."""
-    p = _project(project)
+    try:
+        p = _project(project)
+    except ValueError as e:
+        return f"error: {e}"
     slug = re.sub(r"[^a-z0-9]+", "-", slug.lower()).strip("-")
     if not slug:
-        raise ValueError("slug must contain letters or digits")
+        return "error: slug must contain letters or digits"
     ids = [int(d.name[:4]) for d in _items(p)]
     item = p / "output" / f"{max(ids, default=0) + 1:04d}-{slug}"
     for sub in SUBDIRS:
@@ -76,16 +79,26 @@ def create_item(slug: str, project: str = "closemind") -> str:
     return str(item.relative_to(ROOT))
 
 
+def _item_folder(item: str, project: str) -> Path:
+    """Accept the path create_item returned, or just the folder name (e.g. 0001-slug) under the project's output/."""
+    candidates = [ROOT / item, _project(project) / "output" / item, _project(project) / "output" / Path(item).name]
+    for c in candidates:
+        if (c / "plan.md").is_file():
+            return c
+    raise ValueError(f"not an item folder: {item}. Pass the path create_item returned, e.g. projects/{project}/output/0001-slug")
+
+
 @mcp.tool()
-def record_gate(item: str, gate: str, decision: str, note: str = "") -> str:
-    """Append one gate line to the item's log.md. gate: gate1 | gate2 | posted. decision: approved | rejected, or the post URL when gate is 'posted'. gate1 approval also records the sha256 of plan.md, which freezes it. Returns the line written."""
-    folder = ROOT / item
-    if not (folder / "plan.md").is_file():
-        raise ValueError(f"not an item folder: {item}")
+def record_gate(item: str, gate: str, decision: str, note: str = "", project: str = "closemind") -> str:
+    """Append one gate line to the item's log.md. item: the path create_item returned (projects/<p>/output/NNNN-slug) or just NNNN-slug. gate: gate1 | gate2 | posted. decision: approved | rejected, or the post URL when gate is 'posted'. gate1 approval also records the sha256 of plan.md, which freezes it. Returns the line written, or a line starting with 'error:'."""
+    try:
+        folder = _item_folder(item, project)
+    except ValueError as e:
+        return f"error: {e}"
     if gate not in GATES:
-        raise ValueError(f"gate must be one of {sorted(GATES)}")
+        return f"error: gate must be one of {sorted(GATES)}"
     if gate != "posted" and decision not in DECISIONS:
-        raise ValueError(f"decision must be one of {sorted(DECISIONS)}")
+        return f"error: decision must be one of {sorted(DECISIONS)}"
     ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     parts = [ts, gate, decision]
     if gate == "gate1" and decision == "approved":

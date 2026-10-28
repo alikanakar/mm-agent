@@ -4,7 +4,7 @@ One item at a time. Stages in order; the two gates are stops where you wait for 
 
 ## Stages
 
-1. **Clarify.** Read `brand/BRAND.md`, `brand/claims.md`, `brand/taste.md`, then the three skills the item needs: `format-<format>`, `register-<register>`, `platform-<platform>`. Fill in everything you can from them. Then ask the human only what still changes the plan, once, in one message, each question with a proposed default so they can answer "defaults". If the prompt contradicts any file, add that as a question with the file's rule as the default. Do not create the item folder yet.
+1. **Clarify.** Read `brand/BRAND.md`, `brand/claims.md`, `brand/taste.md`, then the three skills the item needs: `format-<format>`, `register-<register>`, `platform-<platform>`. Fill in everything you can from them. Then ask the human only what still changes the plan, once, in one message, each question with a proposed default so they can answer "defaults". What the brief already settles is not a question: state it in one line above the questions as assumptions. If the prompt contradicts any file, add that as a question with the file's rule as the default. Do not create the item folder yet.
 2. **Plan.** Call `create_item` with a slug. Write `plan.md` from the template below. Before choosing an archetype, run `ledger_query` for recent items of the same format and pick one not used by them, unless the item belongs to a series.
 3. **Gate 1.** Show the plan, ask for approval, wait. Record the answer with `record_gate`. If rejected with changes, edit `plan.md` and ask again. After approval the plan is frozen.
 4. **Draft and produce.** Write the copy into `copy/`, following the plan's outline part by part. Any intermediate material goes into `work/`.

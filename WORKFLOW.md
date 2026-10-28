@@ -1,0 +1,72 @@
+# Workflow
+
+One item at a time. Stages in order; the two gates are stops where you wait for the human's answer and nothing continues until it is recorded.
+
+## Stages
+
+1. **Clarify.** Read `brand/BRAND.md`, `brand/claims.md`, `brand/taste.md` and the format skill for the requested format. Fill in everything you can from them. Then ask the human only what still changes the plan, once, in one message, each question with a proposed default so they can answer "defaults". Do not create the item folder yet.
+2. **Plan.** Call `create_item` with a slug. Write `plan.md` from the template below. Before choosing an archetype, run `ledger_query` for recent items of the same format and pick one not used by them, unless the item belongs to a series.
+3. **Gate 1.** Show the plan, ask for approval, wait. Record the answer with `record_gate`. If rejected with changes, edit `plan.md` and ask again. After approval the plan is frozen.
+4. **Draft and produce.** Write the copy into `copy/`. Any intermediate material goes into `work/`.
+5. **Check.** Verify every acceptance criterion in the plan and every hard limit in the platform skill. Write `checks/report.md`: one line per criterion, pass or fail, and the fix applied for any fail.
+6. **Gate 2.** Show the final copy and the check report, ask for approval, wait. Record with `record_gate`. If rejected, fix, re-check, ask again.
+7. **Publish.** The human posts by hand. Tell them exactly which file to post. When they report back the post URL, record it with `record_gate` using gate `posted`.
+
+Run `ledger_rebuild` at the start of a session and after Gate 2.
+
+## Item folder
+
+Created by `create_item`, never by hand. Name: four-digit id plus slug, for example `output/0001-cold-call-opener/`.
+
+```
+plan.md        the contract; frozen at Gate 1
+log.md         gate lines, appended by record_gate only
+copy/          the words, one file per platform: x.md, linkedin.md …
+work/          scratch
+checks/        report.md
+results/       what the human drops in after posting
+```
+
+File names are lowercase, hyphenated, no spaces, no dates.
+
+## plan.md template
+
+```markdown
+---
+id: 0001
+slug: cold-call-opener
+format: tweet
+platform: x
+archetype: contrarian-claim
+idea:            # i-0001 or empty when started from a prompt
+series:          # empty unless part of a series
+budget_usd: 0
+---
+
+## Brief
+The ask, as the human gave it, plus the answers from Clarify.
+
+## Goal and audience
+Two sentences.
+
+## Concept
+The archetype and the one idea the piece carries. Why this angle.
+
+## Acceptance criteria
+- Numbered, checkable lines. Each one is verified in Check.
+
+## Open questions
+Anything unresolved, or "none".
+```
+
+## Log lines
+
+`record_gate` appends one line per event to `log.md` in this shape; nothing else is written there:
+
+```
+2026-10-28T14:05:00Z gate1 approved sha256:<plan hash> "note"
+2026-10-28T14:40:00Z gate2 approved "note"
+2026-10-28T15:10:00Z posted https://x.com/... "note"
+```
+
+The last gate line is the item's status. No status field exists anywhere else.

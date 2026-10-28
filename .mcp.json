@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "mm": {
+      "type": "stdio",
+      "command": ".venv/bin/python",
+      "args": ["tools/server.py"]
+    }
+  }
+}

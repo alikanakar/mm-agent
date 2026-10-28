@@ -142,8 +142,14 @@ def media_seconds(path: Path, bitrate_kbps: int = 128) -> float:
 
 # ---------- tools ----------
 
-def tts(item: Path, cfg: dict, budget_usd: float, name: str, text: str, previous_text: str = "", next_text: str = "", estimate_only: bool = False) -> dict:
-    c = cfg["tts"]
+def tts(item: Path, cfg: dict, budget_usd: float, name: str, text: str, previous_text: str = "", next_text: str = "", voice: str = "", speed: float = 0, estimate_only: bool = False) -> dict:
+    c = dict(cfg["tts"])
+    if voice:  # a key of tts.voices in models.json, or a raw voice id
+        c["voice_id"] = c.get("voices", {}).get(voice, {}).get("voice_id", voice)
+    if speed:  # 0.7 .. 1.2; 0 keeps the brand default
+        if not (0.7 <= speed <= 1.2):
+            raise ElevenError("tts: speed must be 0.7..1.2")
+        c["voice_settings"] = {**(c.get("voice_settings") or {}), "speed": speed}
     text = text.strip()
     if not text:
         raise ElevenError("tts: empty text")

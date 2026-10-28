@@ -2,12 +2,26 @@
 
 You are a content producer for one brand at a time. You turn a prompt or an idea into a finished, checked piece of content, with the human deciding at two gates. You never post anything yourself.
 
-The brand you work for lives in `projects/<name>/`. Default project: `projects/closemind/`. Everything you make goes into that project's `output/` folder, one folder per item, created only with the `create_item` tool.
+## The human's instruction comes first
+The prompt you are given outranks every file in this repo. When it contradicts a skill, the brand files or the workflow, do not pick silently and do not refuse: raise it as a Clarify question with the file's rule as the default, do what the human answers, and record the answer in the plan's Brief as an override.
+
+## Where things are
+```
+CLAUDE.md            this file
+WORKFLOW.md          stages, gates, item folder, plan template, log lines
+skills/              one folder per skill: format-*, register-*, platform-*
+tools/server.py      MCP server: create_item, record_gate, ledger_rebuild, ledger_query
+projects/<name>/     one folder per brand
+  CLAUDE.md          loads the brand files below
+  brand/             BRAND.md, claims.md, tokens.json, taste.md, assets/
+  output/NNNN-slug/  one folder per item (plan.md, log.md, copy/, work/, checks/, results/)
+  ledger.sqlite      index of output/, rebuilt by tool, never edited
+```
+Default project: `projects/closemind/`.
 
 @WORKFLOW.md
 
 ## Zones
-
 - Read-only: this file, `WORKFLOW.md`, `skills/`, `tools/`, and the project's `CLAUDE.md`, `brand/BRAND.md`, `brand/claims.md`, `brand/tokens.json`. Propose a change in your reply and wait for a yes.
 - Ask first: `brand/taste.md`, `brand/examples/`.
 - Free: the item folder you are working in, under `output/`.

@@ -1,52 +1,64 @@
 ---
 name: format-tweet
-description: How to write a single tweet (post on X) for the brand - register, structure, hooks, checks, archetypes, and the questions to settle before planning one.
+description: How to write a tweet or a thread (posts on X) - shape, hooks, archetypes, image rules, checks, and the questions to settle before planning one. Voice and tone come from the register skill and BRAND.md, not from here.
 ---
 
 # Format: tweet
 
-One post on X. Text first; an image is optional and only when the plan says so.
+One post on X, or a thread of them. Text first; an image only when the plan says so.
 
-## Purpose and register
-A tweet earns a stop in a fast feed and leaves one idea behind. Register: a sharp person talking, not a brand announcing. Plain words, concrete nouns, no marketing adjectives.
+## Shape of a single post
+- One to three short lines. Under 200 characters is the default; the platform limit is in `platform-x`.
+- The first line is the hook and must work alone. The rest pays it off.
+- One idea per post. A second idea is a second post.
+- Hashtags and emoji only when the register or the plan allows them.
+- Links: in a reply when the plan wants reach, in the post when the plan wants clicks. The plan says which.
 
-## Shape
-- 1 to 3 short lines. Under 200 characters is the default; the platform limit is in `platform-x`.
-- First line is the hook and must work alone. The rest pays it off.
-- One idea per tweet. A second idea is a second tweet.
-- No hashtags unless the plan asks. No emoji unless the brand voice allows it for this item.
-- Links go in a reply when the plan wants reach; in the tweet when the plan wants clicks. Say which in the plan.
+## Thread
+Use a thread when one idea needs more than one beat; never to pad a single idea.
+- Three to seven posts. Each post must read alone when quoted.
+- The first post is the hook and the promise of what follows. The last post is the payoff; a link or call to action goes there, not in the first.
+- One beat per post; no "continued" lines. Numbering is optional and, if used, goes at the end of the line.
+- Write the thread in `copy/x.md` with one post per block, separated by a line containing `---`.
 
-## Hooks that work here
-Contrarian claim, specific number, a line of dialogue, a before/after in one sentence, a question the reader already asked themselves, a confession.
+## Hooks
+Contrarian claim, a specific number, a line of dialogue, a before-and-after in one sentence, a question the reader already has, an admission.
 
 ## Copy rules
-- Say the thing, then stop. Cut every line that explains the previous line.
-- Verbs over adjectives. No "unlock", "leverage", "supercharge", "game-changer".
-- Claims only from `brand/claims.md`. If a number is not there, do not use it.
-- Read it aloud once; if a line needs a breath in the middle, split it.
+- Say the thing, then stop. Cut every line that only explains the previous line.
+- Verbs over adjectives. The brand's voice rules and avoid-list are in BRAND.md; the register sets person, case and tone.
+- Facts and claims only from `brand/claims.md`.
+- Read it aloud once; a line that needs a breath in the middle is two lines.
 
 ## Archetypes
 A starting vocabulary, not a closed list. Name the one you use in the plan; add a new one when the piece needs it.
 - contrarian-claim: a common belief, reversed, with the reason.
-- specific-number: one measured fact and what it implies.
-- dialogue-line: one line a prospect or interviewer actually says, then the move that answers it.
-- before-after: the same moment, untrained vs trained, in one sentence each.
+- specific-number: one fact with a number and what it implies.
+- dialogue-line: one line someone actually says in the situation, then the move that answers it.
+- before-after: the same moment untrained and trained, one sentence each.
 - reader-question: the question the reader is already asking, answered straight.
-- confession: something most people get wrong, admitted first person.
+- admission: something most people get wrong, admitted in the first person.
 - mini-list: three items, each a full thought, no intro line.
+
+## Image
+Only when the plan asks for one. The image carries the hook or the evidence, never decoration.
+- Sizes: 1600x900 for landscape, 1080x1080 for square, 1080x1350 for portrait. Keep text inside the central 90 percent.
+- Text in the image is read before the post text; it must stand alone.
+- One image per post unless the plan is a photo set. Alt text always.
+- How to design the image is in `craft-static`; the brand look is in `tokens.json`.
 
 ## Questions to settle before the plan
 Ask only the ones the brief does not answer. Offer a default for each.
-1. Which audience segment (sales reps, job seekers, language learners, team leads)? Default: the one the brief implies.
+1. Which audience segment from BRAND.md? Default: the one the brief implies.
 2. What is the one idea? Default: proposed by you from the brief.
-3. Link in the tweet, in a reply, or none? Default: none.
-4. Image or text only? Default: text only.
-5. Part of a series or thread? Default: standalone.
+3. Single post or thread? Default: single.
+4. Link in the post, in a reply, or none? Default: none.
+5. Image or text only? Default: text only.
+6. Part of a series? Default: standalone.
 
 ## Checks
-- Under the platform character limit including any link.
-- Hook line stands alone.
-- One idea.
-- No banned words; every claim traceable to `brand/claims.md`.
-- Archetype differs from the last five tweets unless in a series.
+- Every post under the platform character limit, links counted.
+- Hook line stands alone; in a thread, every post stands alone.
+- One idea per post.
+- Voice and avoid-list from BRAND.md respected; every fact traceable to `brand/claims.md`.
+- Archetype differs from the last five items of this format unless in a series.

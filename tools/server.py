@@ -1,8 +1,8 @@
 """mm-agent structural tools, exposed as one MCP server (stdio).
 
 Structure: create_item, record_gate, ledger_rebuild, ledger_query.
-Money (ElevenLabs, see tools/eleven.py): tts, stt, music, sfx. Each paid call writes a receipt
-to the item's work/receipts.jsonl; the ledger sums them.
+Money: tts, stt, music, sfx (ElevenLabs, tools/eleven.py); replicate, face_crop (Replicate, tools/replicate_api.py).
+Each paid call writes a receipt to the item's work/receipts.jsonl; the ledger sums them.
 The ledger is an index rebuilt from the item folders; nothing writes rows directly.
 Run: .venv/bin/python tools/server.py   (registered in .mcp.json)
 """
@@ -18,6 +18,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 
 import eleven
+import replicate_api
 
 ROOT = Path(__file__).resolve().parent.parent
 PROJECTS = ROOT / "projects"
@@ -131,7 +132,7 @@ def ledger_rebuild(project: str = "closemind") -> str:
     for d in _items(p):
         fm = _frontmatter(d / "plan.md")
         gates = _gate_lines(d / "log.md")
-        rec = eleven.receipts(d)
+        rec = eleven.receipts(d)  # one receipts file per item, shared by every paid tool
         status = f"{gates[-1]['gate']} {gates[-1]['decision']}" if gates else "planned"
         item_id = int(d.name[:4])
         con.execute(
@@ -196,6 +197,28 @@ def music(item: str, name: str, prompt: str, length_ms: int, instrumental: bool 
 def sfx(item: str, name: str, text: str, duration_seconds: float, loop: bool = False, estimate_only: bool = False, project: str = "closemind") -> str:
     """Generate one sound effect with ElevenLabs from a text description. duration_seconds 0.5 up to max_seconds in models.json; loop=true for a seamless loop. Writes work/audio/<name>.mp3 and a receipt. estimate_only=true returns the cost first."""
     return _paid(project, item, eleven.sfx, name=name, text=text, duration_seconds=duration_seconds, loop=loop, estimate_only=estimate_only)
+
+
+def _replicate(project: str, item: str, fn, **kw) -> str:
+    try:
+        folder = _item_folder(item, project)
+        cfg = replicate_api.load_config(_project(project))
+        budget = float(_frontmatter(folder / "plan.md").get("budget_usd") or 0)
+        return json.dumps(fn(folder, cfg, budget, **kw), ensure_ascii=False)
+    except (ValueError, replicate_api.ReplicateError, KeyError, OSError) as e:
+        return f"error: {e}"
+
+
+@mcp.tool()
+def replicate(item: str, name: str, model: str, input: dict, kind: str = "images", estimate_only: bool = False, project: str = "closemind") -> str:
+    """Run any Replicate model listed in brand/models.json (replicate.models, with its usd_per_run). input: the model's input object; local file paths in it (relative to the item folder) are uploaded for you. Every output file is downloaded to work/<kind>/<name>[-n].<ext> and a receipt is written; the same model+input again returns the cached files for free. estimate_only=true returns the cost first. Refuses over the per-call cap or the plan's remaining budget_usd."""
+    return _replicate(project, item, replicate_api.run, name=name, model=model, input=input, kind=kind, estimate_only=estimate_only)
+
+
+@mcp.tool()
+def face_crop(item: str, image: str, name: str, pad: float = 0.35, project: str = "closemind") -> str:
+    """Detect the faces in a generated still (chigozienri/mediapipe-face, about $0.0002) and save a padded square crop of each as work/images/<name>-face-<n>.png, left to right. Use the crops as image_input references in later generations to keep a character's face consistent. Returns the mask path, each crop with its box, and the cost."""
+    return _replicate(project, item, replicate_api.face_crop, image=image, name=name, pad=pad)
 
 
 if __name__ == "__main__":

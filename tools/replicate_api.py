@@ -1,0 +1,276 @@
+"""Replicate calls for the mm-agent server: run any model, and a face-crop helper for character consistency.
+
+Config: projects/<project>/brand/models.json, key "replicate" (token env/env_file, per-model prices, limits).
+Every run appends a receipt to the item's work/receipts.jsonl and saves every output file under work/<kind>/.
+Outputs on replicate.delivery vanish after an hour, so they are downloaded immediately; local image inputs are
+sent as data URIs (under 1 MB) or uploaded through /v1/files.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import mimetypes
+import os
+import re
+import time
+import urllib.error
+import urllib.request
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+API = "https://api.replicate.com/v1"
+DELIVERY_EXT = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "video/mp4": ".mp4", "audio/mpeg": ".mp3", "audio/wav": ".wav", "application/zip": ".zip"}
+
+
+class ReplicateError(Exception):
+    pass
+
+
+def load_config(project_dir: Path) -> dict:
+    f = project_dir / "brand" / "models.json"
+    cfg = json.loads(f.read_text(encoding="utf-8")).get("replicate")
+    if not cfg:
+        raise ReplicateError(f'no "replicate" section in {f}')
+    return cfg
+
+
+def token(cfg: dict) -> str:
+    name = cfg.get("api_key_env", "REPLICATE_API_TOKEN")
+    key = os.environ.get(name)
+    if not key and cfg.get("env_file"):
+        for line in Path(cfg["env_file"]).read_text(encoding="utf-8").splitlines():
+            if line.startswith(name + "="):
+                key = line.split("=", 1)[1].strip().strip("'\"")
+                break
+    if not key:
+        raise ReplicateError(f"{name} not set and not found in env_file")
+    return key
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _safe(name: str) -> str:
+    name = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    if not name:
+        raise ReplicateError("name must contain letters or digits")
+    return name
+
+
+def receipts(item: Path) -> list[dict]:
+    f = item / "work" / "receipts.jsonl"
+    return [json.loads(l) for l in f.read_text(encoding="utf-8").splitlines() if l.strip()] if f.is_file() else []
+
+
+def spent_usd(item: Path) -> float:
+    return round(sum(float(r.get("usd", 0)) for r in receipts(item)), 4)
+
+
+def _receipt(item: Path, row: dict) -> None:
+    (item / "work").mkdir(exist_ok=True)
+    with (item / "work" / "receipts.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def _cached(item: Path, h: str) -> list[Path] | None:
+    for r in receipts(item):
+        if r.get("hash") == h and r.get("files"):
+            paths = [item / p for p in r["files"]]
+            if all(p.is_file() for p in paths):
+                return paths
+    return None
+
+
+def _guard(item: Path, cfg: dict, budget_usd: float, estimate: float, what: str) -> None:
+    cap = float(cfg.get("limits", {}).get("max_usd_per_call", 0.25))
+    if estimate > cap:
+        raise ReplicateError(f"{what}: estimated ${estimate:.4f} is over max_usd_per_call ${cap:.2f} in models.json")
+    left = budget_usd - spent_usd(item)
+    if estimate > left:
+        raise ReplicateError(f"{what}: estimated ${estimate:.4f} but the plan's budget_usd leaves ${left:.4f}")
+
+
+# ---------- http ----------
+
+def _req(key: str, method: str, url: str, body: bytes | None = None, headers: dict | None = None, timeout=300) -> tuple[bytes, dict]:
+    h = {"Authorization": f"Bearer {key}", "User-Agent": "mm-agent/0.1", **(headers or {})}  # Cloudflare blocks the default urllib agent (error 1010)
+    req = urllib.request.Request(url, data=body, headers=h, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.read(), dict(resp.headers)
+    except urllib.error.HTTPError as e:
+        raise ReplicateError(f"HTTP {e.code} {url}: {e.read().decode(errors='replace')[:400]}") from None
+
+
+def _file_input(key: str, path: Path) -> str:
+    """Local file -> data URI (<1 MB) or an uploaded file URL."""
+    data = path.read_bytes()
+    mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+    if len(data) < 1_000_000:
+        return f"data:{mime};base64," + base64.b64encode(data).decode()
+    boundary = "----mm" + uuid.uuid4().hex
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"content\"; filename=\"{path.name}\"\r\nContent-Type: {mime}\r\n\r\n").encode() + data + f"\r\n--{boundary}--\r\n".encode()
+    raw, _ = _req(key, "POST", f"{API}/files", body, {"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    return json.loads(raw)["urls"]["get"]
+
+
+def _resolve_inputs(key: str, item: Path, inp: dict) -> dict:
+    """Replace local paths (relative to the item, or absolute) in string and list-of-string inputs."""
+    def fix(v):
+        if isinstance(v, str) and len(v) < 300 and "\n" not in v and not v.startswith(("http://", "https://", "data:")):
+            for p in (item / v, Path(v)):
+                try:
+                    if p.is_file():
+                        return _file_input(key, p)
+                except OSError:
+                    pass
+        if isinstance(v, list):
+            return [fix(x) for x in v]
+        return v
+    return {k: fix(v) for k, v in inp.items()}
+
+
+def _version(key: str, model: str) -> str:
+    raw, _ = _req(key, "GET", f"{API}/models/{model}")
+    v = (json.loads(raw).get("latest_version") or {}).get("id")
+    if not v:
+        raise ReplicateError(f"{model}: no latest version")
+    return v
+
+
+def _predict(key: str, model: str, inp: dict, official: bool) -> dict:
+    headers = {"Content-Type": "application/json", "Prefer": "wait=60"}
+    if official:
+        url, body = f"{API}/models/{model}/predictions", {"input": inp}
+    else:
+        url, body = f"{API}/predictions", {"version": _version(key, model), "input": inp}
+    raw, _ = _req(key, "POST", url, json.dumps(body).encode(), headers)
+    pred = json.loads(raw)
+    for _ in range(150):
+        if pred.get("status") in ("succeeded", "failed", "canceled"):
+            break
+        time.sleep(2)
+        raw, _ = _req(key, "GET", pred["urls"]["get"])
+        pred = json.loads(raw)
+    if pred.get("status") != "succeeded":
+        raise ReplicateError(f"{model}: {pred.get('status')}: {str(pred.get('error'))[:300]}")
+    return pred
+
+
+def _download(key: str, url: str, dest_stem: Path) -> Path:
+    raw, headers = _req(key, "GET", url)
+    ext = DELIVERY_EXT.get((headers.get("Content-Type") or "").split(";")[0].strip()) or Path(url.split("?")[0]).suffix or ".bin"
+    dest = dest_stem.with_suffix(ext)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(raw)
+    return dest
+
+
+def _urls(output) -> list[str]:
+    if isinstance(output, str):
+        return [output] if output.startswith("http") else []
+    if isinstance(output, list):
+        return [u for u in output if isinstance(u, str) and u.startswith("http")]
+    if isinstance(output, dict):
+        return [v for v in output.values() if isinstance(v, str) and v.startswith("http")]
+    return []
+
+
+# ---------- tools ----------
+
+def run(item: Path, cfg: dict, budget_usd: float, name: str, model: str, input: dict, kind: str = "images", estimate_only: bool = False) -> dict:
+    mc = cfg.get("models", {}).get(model)
+    if not mc:
+        raise ReplicateError(f"{model} is not in models.json replicate.models; add it with usd_per_run before use")
+    usd = float(mc["usd_per_run"])
+    name = _safe(name)
+    h = hashlib.sha256(json.dumps([model, input], sort_keys=True).encode()).hexdigest()
+    if estimate_only:
+        return {"estimate_usd": usd, "cached": _cached(item, h) is not None}
+    cached = _cached(item, h)
+    if cached:
+        return {"files": [str(p.relative_to(item)) for p in cached], "usd": 0, "cached": True}
+    _guard(item, cfg, budget_usd, usd, model)
+    key = token(cfg)
+    pred = _predict(key, model, _resolve_inputs(key, item, input), official=bool(mc.get("official", False)))
+    urls = _urls(pred.get("output"))
+    files = []
+    for i, u in enumerate(urls):
+        stem = item / "work" / kind / (name if len(urls) == 1 else f"{name}-{i + 1}")
+        files.append(_download(key, u, stem))
+    rel = [str(p.relative_to(item)) for p in files]
+    _receipt(item, {"ts": _now(), "tool": "replicate", "model": model, "files": rel, "usd": usd, "hash": h,
+                    "predict_time": (pred.get("metrics") or {}).get("predict_time"), "request_id": pred.get("id", "")})
+    out = {"files": rel, "usd": usd, "cached": False, "predict_time": (pred.get("metrics") or {}).get("predict_time")}
+    if not urls:
+        out["output"] = pred.get("output")
+    return out
+
+
+def _components(mask_path: Path, threshold: int = 128, scale: int = 4) -> list[tuple[int, int, int, int]]:
+    """Bounding boxes of white regions in a mask, found on a downscaled copy. Returns (x0, y0, x1, y1) in full-size pixels."""
+    from PIL import Image
+
+    im = Image.open(mask_path)
+    if im.mode == "RGBA":
+        im = im.getchannel("A")
+    else:
+        im = im.convert("L")
+    w, h = im.size
+    small = im.resize((max(1, w // scale), max(1, h // scale)))
+    sw, sh = small.size
+    px = small.load()
+    seen = bytearray(sw * sh)
+    boxes = []
+    for y in range(sh):
+        for x in range(sw):
+            if seen[y * sw + x] or px[x, y] < threshold:
+                continue
+            x0 = x1 = x
+            y0 = y1 = y
+            stack = [(x, y)]
+            seen[y * sw + x] = 1
+            n = 0
+            while stack:
+                cx, cy = stack.pop()
+                n += 1
+                x0, x1, y0, y1 = min(x0, cx), max(x1, cx), min(y0, cy), max(y1, cy)
+                for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if 0 <= nx < sw and 0 <= ny < sh and not seen[ny * sw + nx] and px[nx, ny] >= threshold:
+                        seen[ny * sw + nx] = 1
+                        stack.append((nx, ny))
+            if n * scale * scale >= 0.0005 * w * h:  # ignore specks
+                boxes.append((x0 * scale, y0 * scale, min(w, (x1 + 1) * scale), min(h, (y1 + 1) * scale)))
+    boxes.sort(key=lambda b: b[0])
+    return boxes
+
+
+def face_crop(item: Path, cfg: dict, budget_usd: float, image: str, name: str, pad: float = 0.35) -> dict:
+    """Detect faces with chigozienri/mediapipe-face, then crop each face (with padding) from the source image."""
+    from PIL import Image
+
+    src = (item / image) if (item / image).is_file() else Path(image)
+    if not src.is_file():
+        raise ReplicateError(f"no such image: {image}")
+    model = "chigozienri/mediapipe-face"
+    res = run(item, cfg, budget_usd, f"{name}-mask", model, {"images": str(src), "blur_amount": 0, "bias": 0}, kind="images")
+    mask = item / res["files"][0]
+    boxes = _components(mask)
+    im = Image.open(src).convert("RGB")
+    if boxes and all((b[2] - b[0]) * (b[3] - b[1]) > 0.8 * im.size[0] * im.size[1] for b in boxes):
+        # MediaPipe returns an all-white mask when it finds no face (common on stylised cartoon faces)
+        return {"mask": res["files"][0], "faces": [], "usd": res["usd"], "cached": res["cached"], "note": "no face detected; for cartoon styles use a character sheet as the reference instead"}
+    w, h = im.size
+    crops = []
+    for i, (x0, y0, x1, y1) in enumerate(boxes):
+        bw, bh = x1 - x0, y1 - y0
+        side = int(max(bw, bh) * (1 + 2 * pad))
+        cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+        box = (max(0, cx - side // 2), max(0, cy - side // 2), min(w, cx + side // 2), min(h, cy + side // 2))
+        out = item / "work" / "images" / f"{_safe(name)}-face-{i + 1}.png"
+        im.crop(box).save(out)
+        crops.append({"file": str(out.relative_to(item)), "box": list(box), "face_box": [x0, y0, x1, y1]})
+    return {"mask": res["files"][0], "faces": crops, "usd": res["usd"], "cached": res["cached"]}

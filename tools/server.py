@@ -1,6 +1,8 @@
 """mm-agent structural tools, exposed as one MCP server (stdio).
 
-Four tools: create_item, record_gate, ledger_rebuild, ledger_query.
+Structure: create_item, record_gate, ledger_rebuild, ledger_query.
+Money (ElevenLabs, see tools/eleven.py): tts, stt, music, sfx. Each paid call writes a receipt
+to the item's work/receipts.jsonl; the ledger sums them.
 The ledger is an index rebuilt from the item folders; nothing writes rows directly.
 Run: .venv/bin/python tools/server.py   (registered in .mcp.json)
 """
@@ -14,6 +16,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
+
+import eleven
 
 ROOT = Path(__file__).resolve().parent.parent
 PROJECTS = ROOT / "projects"
@@ -112,28 +116,32 @@ def record_gate(item: str, gate: str, decision: str, note: str = "", project: st
 
 @mcp.tool()
 def ledger_rebuild(project: str = "closemind") -> str:
-    """Rebuild projects/<project>/ledger.sqlite from the item folders. Tables: items(id, slug, path, format, register, platform, archetype, thread, idea, series, budget_usd, status) and gates(item_id, ts, gate, decision, hash, note). Safe to run any time."""
+    """Rebuild projects/<project>/ledger.sqlite from the item folders. Tables: items(id, slug, path, format, register, platform, archetype, thread, idea, series, budget_usd, spent_usd, status), gates(item_id, ts, gate, decision, hash, note) and receipts(item_id, ts, tool, model, seconds, usd, file) from each item's work/receipts.jsonl. Safe to run any time."""
     p = _project(project)
     db = p / "ledger.sqlite"
     if db.exists():
         db.unlink()
     con = sqlite3.connect(db)
     con.executescript(
-        "CREATE TABLE items(id INTEGER PRIMARY KEY, slug TEXT, path TEXT, format TEXT, register TEXT, platform TEXT, archetype TEXT, thread TEXT, idea TEXT, series TEXT, budget_usd REAL, status TEXT);"
+        "CREATE TABLE items(id INTEGER PRIMARY KEY, slug TEXT, path TEXT, format TEXT, register TEXT, platform TEXT, archetype TEXT, thread TEXT, idea TEXT, series TEXT, budget_usd REAL, spent_usd REAL, status TEXT);"
         "CREATE TABLE gates(item_id INTEGER, ts TEXT, gate TEXT, decision TEXT, hash TEXT, note TEXT);"
+        "CREATE TABLE receipts(item_id INTEGER, ts TEXT, tool TEXT, model TEXT, seconds REAL, usd REAL, file TEXT);"
     )
     n = 0
     for d in _items(p):
         fm = _frontmatter(d / "plan.md")
         gates = _gate_lines(d / "log.md")
+        rec = eleven.receipts(d)
         status = f"{gates[-1]['gate']} {gates[-1]['decision']}" if gates else "planned"
         item_id = int(d.name[:4])
         con.execute(
-            "INSERT INTO items VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO items VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (item_id, d.name[5:], str(d.relative_to(ROOT)), fm.get("format", ""), fm.get("register", ""), fm.get("platform", ""),
-             fm.get("archetype", ""), fm.get("thread", ""), fm.get("idea", ""), fm.get("series", ""), float(fm.get("budget_usd") or 0), status),
+             fm.get("archetype", ""), fm.get("thread", ""), fm.get("idea", ""), fm.get("series", ""), float(fm.get("budget_usd") or 0),
+             round(sum(float(r.get("usd", 0)) for r in rec), 4), status),
         )
         con.executemany("INSERT INTO gates VALUES (?,?,?,?,?,?)", [(item_id, g["ts"], g["gate"], g["decision"], g["hash"], g["note"]) for g in gates])
+        con.executemany("INSERT INTO receipts VALUES (?,?,?,?,?,?,?)", [(item_id, r.get("ts"), r.get("tool"), r.get("model"), r.get("seconds"), r.get("usd"), r.get("file")) for r in rec])
         n += 1
     con.commit()
     con.close()
@@ -153,6 +161,41 @@ def ledger_query(sql: str, project: str = "closemind") -> str:
     finally:
         con.close()
     return json.dumps(rows, ensure_ascii=False)
+
+
+def _paid(project: str, item: str, fn, **kw) -> str:
+    """Resolve item + config, run an ElevenLabs call, return JSON or an 'error:' line."""
+    try:
+        folder = _item_folder(item, project)
+        cfg = eleven.load_config(_project(project))
+        budget = float(_frontmatter(folder / "plan.md").get("budget_usd") or 0)
+        return json.dumps(fn(folder, cfg, budget, **kw), ensure_ascii=False)
+    except (ValueError, eleven.ElevenError, KeyError, OSError) as e:
+        return f"error: {e}"
+
+
+@mcp.tool()
+def tts(item: str, name: str, text: str, previous_text: str = "", next_text: str = "", estimate_only: bool = False, project: str = "closemind") -> str:
+    """Voice one scene with ElevenLabs (model and voice from brand/models.json). Writes work/audio/<name>.mp3 and <name>.words.json (word start/end seconds) and a receipt. One call per scene, text under max_chars_per_call; pass the neighbouring scenes' text as previous_text/next_text for continuity. Same text again returns the cached file for free. estimate_only=true returns the cost without calling. Refuses when the estimate is over the per-call limit or the plan's remaining budget_usd."""
+    return _paid(project, item, eleven.tts, name=name, text=text, previous_text=previous_text, next_text=next_text, estimate_only=estimate_only)
+
+
+@mcp.tool()
+def stt(item: str, file: str, estimate_only: bool = False, project: str = "closemind") -> str:
+    """Transcribe an audio or video file with ElevenLabs Scribe. file: path relative to the item folder or absolute. Writes work/audio/<stem>.transcript.json with text and word timings, plus a receipt. Billed per audio hour; estimate_only=true returns the cost first."""
+    return _paid(project, item, eleven.stt, file=file, estimate_only=estimate_only)
+
+
+@mcp.tool()
+def music(item: str, name: str, prompt: str, length_ms: int, instrumental: bool = True, estimate_only: bool = False, project: str = "closemind") -> str:
+    """Generate a music bed with ElevenLabs Music from a text prompt. length_ms 3000 up to max_length_ms in models.json. Writes work/audio/<name>.mp3 and a receipt. Billed per minute; estimate_only=true returns the cost first."""
+    return _paid(project, item, eleven.music, name=name, prompt=prompt, length_ms=length_ms, instrumental=instrumental, estimate_only=estimate_only)
+
+
+@mcp.tool()
+def sfx(item: str, name: str, text: str, duration_seconds: float, loop: bool = False, estimate_only: bool = False, project: str = "closemind") -> str:
+    """Generate one sound effect with ElevenLabs from a text description. duration_seconds 0.5 up to max_seconds in models.json; loop=true for a seamless loop. Writes work/audio/<name>.mp3 and a receipt. estimate_only=true returns the cost first."""
+    return _paid(project, item, eleven.sfx, name=name, text=text, duration_seconds=duration_seconds, loop=loop, estimate_only=estimate_only)
 
 
 if __name__ == "__main__":

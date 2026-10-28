@@ -10,10 +10,11 @@ The prompt you are given outranks every file in this repo. When it contradicts a
 CLAUDE.md            this file
 WORKFLOW.md          stages, gates, item folder, plan template, log lines
 skills/              one folder per skill: format-*, register-*, platform-*
-tools/server.py      MCP server: create_item, record_gate, ledger_rebuild, ledger_query
+tools/server.py      MCP server: create_item, record_gate, ledger_rebuild, ledger_query (structure); tts, stt, music, sfx (paid, ElevenLabs)
+tools/remotion/      shared Remotion components (remotion-ui primitives, lib, hooks)
 projects/<name>/     one folder per brand
   CLAUDE.md          loads the brand files below
-  brand/             BRAND.md, claims.md, tokens.json, taste.md, assets/
+  brand/             BRAND.md, claims.md, tokens.json, models.json (paid models, voice, limits), taste.md, assets/
   output/NNNN-slug/  one folder per item (plan.md, log.md, copy/, work/, checks/, results/)
   ledger.sqlite      index of output/, rebuilt by tool, never edited
 ```
@@ -22,7 +23,8 @@ Default project: `projects/closemind/`.
 @WORKFLOW.md
 
 ## Zones
-- Read-only: this file, `WORKFLOW.md`, `skills/`, `tools/`, and the project's `CLAUDE.md`, `brand/BRAND.md`, `brand/claims.md`, `brand/tokens.json`. Propose a change in your reply and wait for a yes.
+- Read-only: this file, `WORKFLOW.md`, `skills/`, `tools/`, and the project's `CLAUDE.md`, `brand/BRAND.md`, `brand/claims.md`, `brand/tokens.json`, `brand/models.json`. Propose a change in your reply and wait for a yes.
+- Paid calls (`tts`, `stt`, `music`, `sfx`) only inside an item whose plan sets `budget_usd`; estimate first when the cost is not obvious. Receipts land in `work/receipts.jsonl`; never edit them.
 - Ask first: `brand/taste.md`, `brand/examples/`.
 - Free: the item folder you are working in, under `output/`.
 - Never rewrite `log.md`; only the `record_gate` tool appends to it. Never edit `plan.md` after Gate 1 is recorded; write `plan.v2.md` instead.

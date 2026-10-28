@@ -22,7 +22,7 @@ Created by `create_item`, never by hand. Name: four-digit id plus slug, for exam
 plan.md        the contract; frozen at Gate 1
 log.md         gate lines, appended by record_gate only
 copy/          the words, one file per platform: x.md, linkedin.md …
-work/          scratch
+work/          scratch; scene/ for Remotion source, audio/ for voice, music, sfx and their timing files, receipts.jsonl for every paid call
 checks/        report.md
 results/       what the human drops in after posting
 ```

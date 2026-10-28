@@ -147,7 +147,15 @@ def _predict(key: str, model: str, inp: dict, official: bool) -> dict:
         url, body = f"{API}/models/{model}/predictions", {"input": inp}
     else:
         url, body = f"{API}/predictions", {"version": _version(key, model), "input": inp}
-    raw, _ = _req(key, "POST", url, json.dumps(body).encode(), headers)
+    for attempt in range(8):
+        try:
+            raw, _ = _req(key, "POST", url, json.dumps(body).encode(), headers)
+            break
+        except ReplicateError as e:
+            if "HTTP 429" in str(e) and attempt < 7:
+                time.sleep(12)  # low-credit accounts are throttled to 6 predictions a minute
+                continue
+            raise
     pred = json.loads(raw)
     for _ in range(150):
         if pred.get("status") in ("succeeded", "failed", "canceled"):

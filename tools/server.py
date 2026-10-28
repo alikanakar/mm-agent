@@ -176,7 +176,7 @@ def _paid(project: str, item: str, fn, **kw) -> str:
 
 @mcp.tool()
 def tts(item: str, name: str, text: str, previous_text: str = "", next_text: str = "", estimate_only: bool = False, project: str = "closemind") -> str:
-    """Voice one scene with ElevenLabs (model and voice from brand/models.json). Writes work/audio/<name>.mp3 and <name>.words.json (word start/end seconds) and a receipt. One call per scene, text under max_chars_per_call; pass the neighbouring scenes' text as previous_text/next_text for continuity. Same text again returns the cached file for free. estimate_only=true returns the cost without calling. Refuses when the estimate is over the per-call limit or the plan's remaining budget_usd."""
+    """Voice one scene with ElevenLabs (model and voice from brand/models.json). Writes work/audio/<name>.mp3 and <name>.words.json (word start/end seconds) and a receipt. One call per scene, text under max_chars_per_call; pass the neighbouring scenes' text as previous_text/next_text for continuity. Expression: put an audio tag in square brackets, lowercase English, before a sentence, e.g. "[excited] Meet closemind." Tags are not spoken and not billed as speech. Same text again returns the cached file for free. estimate_only=true returns the cost without calling. Refuses when the estimate is over the per-call limit or the plan's remaining budget_usd."""
     return _paid(project, item, eleven.tts, name=name, text=text, previous_text=previous_text, next_text=next_text, estimate_only=estimate_only)
 
 

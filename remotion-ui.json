@@ -1,0 +1,17 @@
+{
+  "$schema": "https://remotionui.com/schema.json",
+  "preset": "default",
+  "tsx": true,
+  "remotion": {
+    "version": "4",
+    "config": "remotion.config.ts",
+    "root": "tools/remotion/Root.tsx"
+  },
+  "aliases": {
+    "primitives": "@/primitives",
+    "scenes": "@/scenes",
+    "compositions": "@/compositions",
+    "lib": "@/lib",
+    "hooks": "@/hooks"
+  }
+}

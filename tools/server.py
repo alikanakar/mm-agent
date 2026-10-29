@@ -2,6 +2,7 @@
 
 Structure: create_item, record_gate, ledger_rebuild, ledger_query.
 Money: tts, stt, music, sfx (ElevenLabs, tools/eleven.py); replicate, face_crop (Replicate, tools/replicate_api.py).
+Free stock video: stock_search, stock_fetch (Wikimedia Commons, tools/stock.py).
 Each paid call writes a receipt to the item's work/receipts.jsonl; the ledger sums them.
 The ledger is an index rebuilt from the item folders; nothing writes rows directly.
 Run: .venv/bin/python tools/server.py   (registered in .mcp.json)
@@ -19,6 +20,7 @@ from mcp.server.mcpserver import MCPServer
 
 import eleven
 import replicate_api
+import stock
 
 ROOT = Path(__file__).resolve().parent.parent
 PROJECTS = ROOT / "projects"
@@ -229,6 +231,26 @@ def replicate(item: str, name: str, model: str, input: dict, kind: str = "images
 def face_crop(item: str, image: str, name: str, pad: float = 0.35, project: str = "closemind") -> str:
     """Detect the faces in a generated still (chigozienri/mediapipe-face, about $0.0002) and save a padded square crop of each as work/images/<name>-face-<n>.png, left to right. Use the crops as image_input references in later generations to keep a character's face consistent. Returns the mask path, each crop with its box, and the cost."""
     return _replicate(project, item, replicate_api.face_crop, image=image, name=name, pad=pad)
+
+
+def _stock(project: str, item: str, fn, **kw) -> str:
+    try:
+        folder = _item_folder(item, project)
+        return json.dumps(fn(folder, stock.load_config(_project(project)), **kw), ensure_ascii=False)
+    except (ValueError, stock.StockError, KeyError, OSError) as e:
+        return f"error: {e}"
+
+
+@mcp.tool()
+def stock_search(item: str, query: str, max_seconds: float = 60, min_height: int = 720, limit: int = 10, project: str = "closemind") -> str:
+    """Search Wikimedia Commons for stock video that is free to use with no conditions (CC0 or public domain only; anything needing attribution is excluded). Returns title, description, licence, author, seconds, source size and the WebM derivatives available. Keyword search is loose: read the descriptions. Results are cached in the item's work/stock/."""
+    return _stock(project, item, stock.search, query=query, max_seconds=max_seconds, min_height=min_height, limit=limit)
+
+
+@mcp.tool()
+def stock_fetch(item: str, title: str, max_height: int = 1080, project: str = "closemind") -> str:
+    """Download one Commons video (a title from stock_search) as its best WebM derivative up to max_height into work/stock/, with a provenance sidecar JSON and a line in work/stock/sources.md. Refuses anything that is not CC0 or public domain without conditions. No cost."""
+    return _stock(project, item, stock.fetch, title=title, max_height=max_height)
 
 
 if __name__ == "__main__":

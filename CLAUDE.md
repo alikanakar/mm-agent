@@ -10,7 +10,7 @@ The prompt you are given outranks every file in this repo. When it contradicts a
 CLAUDE.md            this file
 WORKFLOW.md          stages, gates, item folder, plan template, log lines
 skills/              one folder per skill: format-*, register-*, platform-*
-tools/server.py      MCP server: create_item, record_gate, ledger_rebuild, ledger_query (structure); tts, stt, music, sfx (paid, ElevenLabs)
+tools/server.py      MCP server: create_item, record_gate, ledger_rebuild, ledger_query (structure); tts, stt, music, sfx (paid, ElevenLabs); replicate, face_crop (paid, Replicate); stock_search, stock_fetch (free, Wikimedia Commons)
 tools/remotion/      shared Remotion components (remotion-ui primitives, lib, hooks)
 projects/<name>/     one folder per brand
   CLAUDE.md          loads the brand files below

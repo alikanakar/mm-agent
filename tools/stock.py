@@ -120,16 +120,18 @@ def _free(em: dict) -> bool:
     return any(k in short for k in _FREE) and attr != "true" and not restr
 
 
-def search(item: Path, cfg: dict, query: str, max_seconds: float = 60, min_height: int = 720, limit: int = 10) -> dict:
-    """Search Commons for free-to-use video; results cached per item."""
+def search(item: Path, cfg: dict, query: str, max_seconds: float = 60, min_height: int = 720, limit: int = 10, kind: str = "video") -> dict:
+    """Search Commons for free-to-use video or still images; results cached per item."""
+    if kind not in ("video", "image"):
+        raise StockError("kind must be video or image")
     limit = max(1, min(int(limit), 20))
-    key = hashlib.sha256(json.dumps([query, max_seconds, min_height, limit]).encode()).hexdigest()[:12]
+    key = hashlib.sha256(json.dumps([kind, query, max_seconds, min_height, limit]).encode()).hexdigest()[:12]
     cache = item / "work" / "stock" / f"search-{key}.json"
     if cache.is_file():
         return {**json.loads(cache.read_text(encoding="utf-8")), "cached": True}
     data = _api(cfg, {
         "action": "query", "generator": "search", "gsrnamespace": "6", "gsrlimit": str(limit * 2),
-        "gsrsearch": f"filetype:video haslicense:unrestricted {query}",
+        "gsrsearch": f"filetype:{'video' if kind == 'video' else 'bitmap'} haslicense:unrestricted {query}",
         "prop": "imageinfo|videoinfo", "iiprop": "url|size|mime|extmetadata",
         "iiextmetadatafilter": "LicenseShortName|LicenseUrl|AttributionRequired|Attribution|Artist|Credit|Restrictions|ImageDescription",
         "viprop": "derivatives|size",
@@ -139,11 +141,18 @@ def search(item: Path, cfg: dict, query: str, max_seconds: float = 60, min_heigh
         ii = (p.get("imageinfo") or [{}])[0]
         em = ii.get("extmetadata", {})
         dur = float(ii.get("duration") or 0)
-        if not _free(em) or dur > max_seconds or dur <= 0:
+        if not _free(em):
             continue
-        ders = _playable(p, ii)
-        if not ders or max(d["height"] or 0 for d in ders) < min_height:
-            continue
+        if kind == "video":
+            if dur > max_seconds or dur <= 0:
+                continue
+            ders = _playable(p, ii)
+            if not ders or max(d["height"] or 0 for d in ders) < min_height:
+                continue
+        else:
+            if (ii.get("height") or 0) < min_height or ii.get("mime") not in ("image/jpeg", "image/png"):
+                continue
+            ders = [{"key": "original", "width": ii.get("width"), "height": ii.get("height"), "url": ii.get("url"), "ext": ".jpg" if ii.get("mime") == "image/jpeg" else ".png"}]
         out.append({
             "title": p["title"],
             "description": _strip(em.get("ImageDescription", {}).get("value", ""))[:240],
@@ -157,7 +166,7 @@ def search(item: Path, cfg: dict, query: str, max_seconds: float = 60, min_heigh
         })
         if len(out) >= limit:
             break
-    res = {"query": query, "policy": "unrestricted (CC0 and public domain only)", "results": out, "searched_at": _now()}
+    res = {"kind": kind, "query": query, "policy": "unrestricted (CC0 and public domain only)", "results": out, "searched_at": _now()}
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     return {**res, "cached": False}
@@ -180,7 +189,10 @@ def fetch(item: Path, cfg: dict, title: str, max_height: int = 1080) -> dict:
     em = ii.get("extmetadata", {})
     if not _free(em):
         raise StockError(f"{title} is not CC0/public domain without conditions ({em.get('LicenseShortName', {}).get('value')}); policy is unrestricted only")
-    ders = [d for d in _playable(p, ii) if (d.get("height") or 0) <= max_height]
+    if ii.get("mime") in ("image/jpeg", "image/png"):
+        ders = [{"key": "original", "width": ii.get("width"), "height": ii.get("height"), "url": ii.get("url"), "ext": ".jpg" if ii.get("mime") == "image/jpeg" else ".png"}]
+    else:
+        ders = [d for d in _playable(p, ii) if (d.get("height") or 0) <= max_height]
     if not ders:
         raise StockError(f"{title}: no playable file at or under {max_height}p")
     best = max(ders, key=lambda d: d.get("height") or 0)

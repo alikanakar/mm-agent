@@ -242,9 +242,9 @@ def _stock(project: str, item: str, fn, **kw) -> str:
 
 
 @mcp.tool()
-def stock_search(item: str, query: str, max_seconds: float = 60, min_height: int = 720, limit: int = 10, project: str = "closemind") -> str:
-    """Search Wikimedia Commons for stock video that is free to use with no conditions (CC0 or public domain only; anything needing attribution is excluded). Returns title, description, licence, author, seconds, source size and the WebM derivatives available. Keyword search is loose: read the descriptions. Results are cached in the item's work/stock/."""
-    return _stock(project, item, stock.search, query=query, max_seconds=max_seconds, min_height=min_height, limit=limit)
+def stock_search(item: str, query: str, max_seconds: float = 60, min_height: int = 720, limit: int = 10, kind: str = "video", project: str = "closemind") -> str:
+    """Search Wikimedia Commons for stock video (kind=video) or still photographs (kind=image) that are free to use with no conditions (CC0 or public domain only; anything needing attribution is excluded). Returns title, description, licence, author, seconds, source size and the WebM derivatives available. Keyword search is loose: read the descriptions. Results are cached in the item's work/stock/."""
+    return _stock(project, item, stock.search, query=query, max_seconds=max_seconds, min_height=min_height, limit=limit, kind=kind)
 
 
 @mcp.tool()

@@ -164,8 +164,13 @@ def tts(item: Path, cfg: dict, budget_usd: float, name: str, text: str, previous
         return {"estimate_usd": usd, "chars": len(text), "cached": _cached(item, h) is not None}
     cached = _cached(item, h)
     if cached:
+        if cached != out:  # same text asked for under a new name: copy, so the new name exists on disk
+            out.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(cached, out)
+            if cached.with_suffix(".words.json").is_file():
+                shutil.copy(cached.with_suffix(".words.json"), words_file)
         words = json.loads(words_file.read_text()) if words_file.is_file() else []
-        return {"file": str(cached.relative_to(item)), "words": str(words_file.relative_to(item)), "seconds": words[-1]["end"] if words else media_seconds(cached), "usd": 0, "cached": True}
+        return {"file": str(out.relative_to(item)), "words": str(words_file.relative_to(item)), "seconds": words[-1]["end"] if words else media_seconds(out), "usd": 0, "cached": True}
     _guard(item, cfg, budget_usd, usd, "tts")
     body = {"text": text, "model_id": c["model_id"], "voice_settings": c.get("voice_settings")}
     if c.get("language_code"):

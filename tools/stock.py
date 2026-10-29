@@ -20,6 +20,8 @@ from html import unescape
 from pathlib import Path
 
 API = "https://commons.wikimedia.org/w/api.php"
+STANDARD_WIDTHS = [500, 960, 1280, 1920, 3840]  # Wikimedia standard thumbnail widths; other widths and originals get HTTP 429
+THUMB_WIDTH = 1920
 _last_request = 0.0
 
 
@@ -69,7 +71,11 @@ def _get(cfg: dict, url: str, timeout: int = 60, stream_to: Path | None = None, 
         except urllib.error.HTTPError as e:
             _last_request = time.time()
             if e.code in (429, 503) and attempt < 3:
-                time.sleep(int(e.headers.get("Retry-After", delay)))
+                try:
+                    wait_s = min(30, int(e.headers.get("Retry-After", delay)))
+                except ValueError:
+                    wait_s = delay
+                time.sleep(wait_s)
                 delay *= 2
                 continue
             raise StockError(f"HTTP {e.code} from Commons: {e.read().decode(errors='replace')[:200]}") from None
@@ -179,7 +185,7 @@ def fetch(item: Path, cfg: dict, title: str, max_height: int = 1080) -> dict:
     data = _api(cfg, {
         "action": "query", "titles": title, "prop": "imageinfo|videoinfo", "iiprop": "url|size|mime|extmetadata",
         "iiextmetadatafilter": "LicenseShortName|LicenseUrl|AttributionRequired|Attribution|Artist|Credit|Restrictions",
-        "viprop": "derivatives|size",
+        "iiurlwidth": str(THUMB_WIDTH), "viprop": "derivatives|size",
     })
     pages = data.get("query", {}).get("pages", [])
     if not pages or pages[0].get("missing"):
@@ -190,9 +196,19 @@ def fetch(item: Path, cfg: dict, title: str, max_height: int = 1080) -> dict:
     if not _free(em):
         raise StockError(f"{title} is not CC0/public domain without conditions ({em.get('LicenseShortName', {}).get('value')}); policy is unrestricted only")
     if ii.get("mime") in ("image/jpeg", "image/png"):
-        ders = [{"key": "original", "width": ii.get("width"), "height": ii.get("height"), "url": ii.get("url"), "ext": ".jpg" if ii.get("mime") == "image/jpeg" else ".png"}]
+        # the standard-width thumbnail, or the original when the image is smaller than that width
+        # always a standard-width thumbnail, the largest one smaller than the image; originals get HTTP 429
+        width = ii.get("width") or 0
+        std = max([s for s in STANDARD_WIDTHS if s < width] or [STANDARD_WIDTHS[0]])
+        if std != THUMB_WIDTH:
+            ii2 = _api(cfg, {"action": "query", "titles": title, "prop": "imageinfo", "iiprop": "url|size", "iiurlwidth": str(std)})["query"]["pages"][0]["imageinfo"][0]
+            ii["thumburl"], ii["thumbwidth"], ii["thumbheight"] = ii2.get("thumburl"), ii2.get("thumbwidth"), ii2.get("thumbheight")
+        ders = [{"key": f"thumb{std}", "width": ii.get("thumbwidth"), "height": ii.get("thumbheight"), "url": ii["thumburl"], "ext": ".jpg"}]
     else:
+        # prefer a transcode; the original only when no transcode fits (originals are rate-limited)
         ders = [d for d in _playable(p, ii) if (d.get("height") or 0) <= max_height]
+        if any(d["key"] != "original" for d in ders):
+            ders = [d for d in ders if d["key"] != "original"]
     if not ders:
         raise StockError(f"{title}: no playable file at or under {max_height}p")
     best = max(ders, key=lambda d: d.get("height") or 0)
@@ -200,7 +216,7 @@ def fetch(item: Path, cfg: dict, title: str, max_height: int = 1080) -> dict:
     dest = item / "work" / "stock" / f"{stem}-{best.get('height')}p{best['ext']}"
     dest.parent.mkdir(parents=True, exist_ok=True)
     if not dest.is_file():
-        _get(cfg, best["url"], timeout=600, stream_to=dest, max_bytes=int(cfg.get("max_download_mb", 200)) << 20)
+        _get(cfg, best["url"], timeout=120, stream_to=dest, max_bytes=int(cfg.get("max_download_mb", 200)) << 20)
     side = {
         "title": title, "page": ii.get("descriptionurl"), "license": em.get("LicenseShortName", {}).get("value"), "license_url": em.get("LicenseUrl", {}).get("value"),
         "author": _strip(em.get("Attribution", {}).get("value") or em.get("Artist", {}).get("value", "")), "credit": _strip(em.get("Credit", {}).get("value", "")),

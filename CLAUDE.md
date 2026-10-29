@@ -27,4 +27,4 @@ Default project: `projects/closemind/`.
 - Paid calls (`tts`, `stt`, `music`, `sfx`) only inside an item whose plan sets `budget_usd`; estimate first when the cost is not obvious. Receipts land in `work/receipts.jsonl`; never edit them.
 - Ask first: `brand/taste.md`, `brand/examples/`.
 - Free: the item folder you are working in, under `output/`.
-- Never rewrite `log.md`; only the `record_gate` tool appends to it. Never edit `plan.md` after Gate 1 is recorded; write `plan.v2.md` instead.
+- Never rewrite `log.md`; only the `record_gate` tool appends to it. Never edit `plan.md` after Gate 1 is recorded; write `plan.v2.md`, `plan.v3.md`… instead. Never overwrite a render the human has seen; the next one is the next `vN`.

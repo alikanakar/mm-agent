@@ -9,7 +9,7 @@ One item at a time. Stages in order; the two gates are stops where you wait for 
 3. **Gate 1.** Show the plan, ask for approval, wait. Record the answer with `record_gate`. If rejected with changes, edit `plan.md` and ask again. After approval the plan is frozen.
 4. **Draft and produce.** Write the copy into `copy/`, following the plan's outline part by part. Any intermediate material goes into `work/`.
 5. **Check.** Verify every acceptance criterion in the plan and every hard limit in the platform skill. Write `checks/report.md`: one line per criterion, pass or fail, and the fix applied for any fail.
-6. **Gate 2.** Show the final copy and the check report, ask for approval, wait. Record with `record_gate`. If rejected, fix, re-check, ask again.
+6. **Gate 2.** Show the final copy and the check report, ask for approval, wait. Record with `record_gate`. If rejected, fix, re-check, ask again. Every iteration the human sees is a new version, never an overwrite: renders as `renders/<name>.vN.mp4` (or `.png`), plan changes as `plan.vN.md` with their own `budget_usd` when the budget moves, the check report appended per version. On approval, copy the approved `vN` to `renders/<name>.<ext>`; that unsuffixed file is the only one Publish hands over.
 7. **Publish.** The human posts by hand. Tell them exactly which file to post. When they report back the post URL, record it with `record_gate` using gate `posted`.
 
 Run `ledger_rebuild` at the start of a session and after Gate 2.
@@ -23,7 +23,8 @@ plan.md        the contract; frozen at Gate 1
 log.md         gate lines, appended by record_gate only
 copy/          the words, one file per platform: x.md, linkedin.md …
 work/          scratch; scene/ for Remotion source, audio/ for voice, music, sfx and their timing files, receipts.jsonl for every paid call
-checks/        report.md
+checks/        report.md, one section per version
+renders/       every version shown to the human as <name>.vN.<ext>; the approved one copied to <name>.<ext>
 results/       what the human drops in after posting
 ```
 

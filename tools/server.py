@@ -164,12 +164,22 @@ def ledger_query(sql: str, project: str = "closemind") -> str:
     return json.dumps(rows, ensure_ascii=False)
 
 
+def _budget(folder: Path) -> float:
+    """budget_usd from the latest plan.vN.md that carries one, else plan.md."""
+    plans = sorted(folder.glob("plan.v*.md"), key=lambda p: int(re.search(r"v(\d+)", p.name).group(1)))
+    for p in reversed(plans):
+        b = _frontmatter(p).get("budget_usd")
+        if b:
+            return float(b)
+    return float(_frontmatter(folder / "plan.md").get("budget_usd") or 0)
+
+
 def _paid(project: str, item: str, fn, **kw) -> str:
     """Resolve item + config, run an ElevenLabs call, return JSON or an 'error:' line."""
     try:
         folder = _item_folder(item, project)
         cfg = eleven.load_config(_project(project))
-        budget = float(_frontmatter(folder / "plan.md").get("budget_usd") or 0)
+        budget = _budget(folder)
         return json.dumps(fn(folder, cfg, budget, **kw), ensure_ascii=False)
     except (ValueError, eleven.ElevenError, KeyError, OSError) as e:
         return f"error: {e}"
@@ -203,7 +213,7 @@ def _replicate(project: str, item: str, fn, **kw) -> str:
     try:
         folder = _item_folder(item, project)
         cfg = replicate_api.load_config(_project(project))
-        budget = float(_frontmatter(folder / "plan.md").get("budget_usd") or 0)
+        budget = _budget(folder)
         return json.dumps(fn(folder, cfg, budget, **kw), ensure_ascii=False)
     except (ValueError, replicate_api.ReplicateError, KeyError, OSError) as e:
         return f"error: {e}"

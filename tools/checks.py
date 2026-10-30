@@ -170,6 +170,32 @@ def check(item: Path, file: str, write: bool = False, version_label: str = "", d
     return res
 
 
+def motion(item: Path, file: str, static_threshold: float = 1.2, max_static_seconds: float = 3.0, write: bool = False, version_label: str = "") -> dict:
+    """How much the picture changes, second by second. One ffmpeg pass: each frame is differenced with the previous one and
+    the mean brightness of that difference is read per frame, then averaged per second (0 = frozen, 255 = everything changed).
+    Stretches below static_threshold for longer than max_static_seconds are listed. Advisory: a deliberate hold is fine."""
+    path = (item / file) if not Path(file).is_absolute() else Path(file)
+    if not path.is_file():
+        raise CheckError(f"no such file: {file}")
+    info = _probe(path)
+    fps = info.get("fps") or 24
+    text = _ff(["-i", str(path), "-vf", "tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG", "-an", "-f", "null", "-"])
+    vals = [float(m.group(1)) for m in re.finditer(r"YAVG=([\d.]+)", text)]
+    n = int(math.ceil(len(vals) / fps))
+    per_sec = [round(sum(vals[int(i * fps):int((i + 1) * fps)]) / max(1, len(vals[int(i * fps):int((i + 1) * fps)])), 2) for i in range(n)]
+    flags = [v < static_threshold for v in per_sec]
+    stretches = [{"from_s": a, "to_s": b, "seconds": b - a + 1, "mean_change": round(sum(per_sec[a:b + 1]) / (b - a + 1), 2)} for a, b in _runs(flags) if b - a + 1 > max_static_seconds]
+    res = {"file": str(path.relative_to(item)) if path.is_relative_to(item) else str(path), "seconds": n, "per_second_change": per_sec,
+           "mean_change": round(sum(per_sec) / max(1, n), 2), "static_threshold": static_threshold, "static_stretches": stretches, "checked_at": _now()}
+    if write:
+        rep = item / "checks" / "report.md"
+        rep.parent.mkdir(parents=True, exist_ok=True)
+        with rep.open("a", encoding="utf-8") as f:
+            f.write(f"\n### Motion for {version_label or Path(file).name} ({res['checked_at']})\n- mean visual change per second {res['mean_change']} (0 frozen, 255 total); static stretches over {max_static_seconds} s: {stretches or 'none'}\n- advisory: a deliberate hold is on purpose\n")
+        res["report"] = str(rep.relative_to(item))
+    return res
+
+
 def _per_second_lufs(path: Path) -> list[float]:
     """Momentary loudness sampled by ebur128 every 100 ms, averaged per second (in LUFS; -inf for digital silence)."""
     text = _ff(["-i", str(path), "-af", "ebur128", "-f", "null", "-"])

@@ -27,6 +27,7 @@ import render as render_mod
 import replicate_api
 import research
 import stock
+import variety
 
 ROOT = Path(__file__).resolve().parent.parent
 PROJECTS = ROOT / "projects"
@@ -284,10 +285,10 @@ def _local(project: str, item: str, fn, **kw) -> str:
 
 
 @mcp.tool()
-def render(item: str, composition: str, name: str = "", version: int = 0, frames: str = "", scale: float = 1.0, stems: bool = False, props: dict | None = None, project: str = "closemind") -> str:
-    """Render the item's scene (work/scene/index.tsx) with Remotion. Default: the next renders/<name>.vN.mp4 (name defaults to the composition id); an existing version is never overwritten. frames="a-b": render only that range as a segment under work/segments/<name>.vN/ (pixel-identical to those frames of a full render); join segments with stitch. scale=0.5: a half-size proxy under work/proxy/ for a quick look. stems=true: render the audio stems (voice, music, sfx, ambience) as wav files under work/stems/<name>.vN/ by passing {"stem": name} as props; the composition must honour the stem prop. Browser console lines tagged [cue-miss] are returned. No cost; takes minutes."""
+def render(item: str, composition: str, name: str = "", version: int = 0, frames: str = "", scale: float = 1.0, stems: bool = False, props: dict | None = None, gl: str = "", entry: str = "", project: str = "closemind") -> str:
+    """Render the item's scene (work/scene/index.tsx) with Remotion. Default: the next renders/<name>.vN.mp4 (name defaults to the composition id); an existing version is never overwritten. frames="a-b": render only that range as a segment under work/segments/<name>.vN/ (pixel-identical to those frames of a full render); join segments with stitch. scale=0.5: a half-size proxy under work/proxy/ for a quick look. stems=true: render the audio stems (voice, music, sfx, ambience) as wav files under work/stems/<name>.vN/ by passing {"stem": name} as props; the composition must honour the stem prop. Browser console lines tagged [cue-miss] are returned. gl="angle" for scenes with Three.js. entry: another scene entry under the item (default work/scene/index.tsx). No cost; takes minutes."""
     cfg = config.section(_project(project), "render") if "render" in config.load(_project(project)) else {}
-    return _local(project, item, lambda folder, **kw: render_mod.render(folder, cfg, **kw), composition=composition, name=name, version=version, frames=frames, scale=scale, stems=stems, props=props)
+    return _local(project, item, lambda folder, **kw: render_mod.render(folder, cfg, **kw), composition=composition, name=name, version=version, frames=frames, scale=scale, stems=stems, props=props, gl=gl, entry=entry)
 
 
 @mcp.tool()
@@ -301,6 +302,12 @@ def stitch(item: str, composition: str, name: str = "", version: int = 0, props:
 def check(item: str, file: str, write: bool = False, version_label: str = "", project: str = "closemind") -> str:
     """Measure a render, an image or an audio file. Advisory: numbers, never a refusal. One ffmpeg pass, about 0.2 s per second of 1080p video (a 7-minute render takes about 90 s; say so before calling; progress is written to work/check-progress.txt). Video: length, size, dimensions, fps, codecs, a luma scan of every frame (isolated dark frames and dark runs away from the fades, frozen runs), loudness (LUFS, true peak, mean, max) and silences over 1.5 s. write=true appends a numbers block under version_label in checks/report.md. Outliers the plan names as deliberate are on purpose."""
     return _local(project, item, checks.check, file=file, write=write, version_label=version_label)
+
+
+@mcp.tool()
+def motion(item: str, file: str, static_threshold: float = 1.2, max_static_seconds: float = 3.0, write: bool = False, version_label: str = "", project: str = "closemind") -> str:
+    """Measure how much the picture changes, second by second (one ffmpeg pass, about 0.2 s per second of video). Returns the per-second change (0 frozen, 255 total), the mean, and the stretches that stay below static_threshold for longer than max_static_seconds. Advisory: a deliberate hold is fine, a frozen clip or a text-only stretch is what this catches. write=true appends a motion block to checks/report.md."""
+    return _local(project, item, checks.motion, file=file, static_threshold=static_threshold, max_static_seconds=max_static_seconds, write=write, version_label=version_label)
 
 
 @mcp.tool()
@@ -319,6 +326,12 @@ def working_copy(item: str, image: str, max_width: int = 1920, project: str = "c
 def trim(item: str, image: str, tolerance: int = 18, pad: int = 0, project: str = "closemind") -> str:
     """Crop a uniform border (paper margins, panel frames) off a generated still, writing <stem>.trim.<ext> beside it. Look at the image first; run this only when it has a border."""
     return _local(project, item, lambda folder, **kw: images.trim(folder / kw["image"], tolerance=kw["tolerance"], pad=kw["pad"]), image=image, tolerance=tolerance, pad=pad)
+
+
+@mcp.tool()
+def variety_check(item: str, shots: str = "work/scene/shots.json", project: str = "closemind") -> str:
+    """Read a shot list as data (shots.json: beats with cue, device, asset, asset_seconds, use_from, use_seconds, text_blocks) and report device counts, consecutive repeats of a device, beats with more than two text blocks, and footage beats that ask for more seconds than the clip has. Advisory, run at plan time before any render."""
+    return _local(project, item, lambda folder, **kw: variety.variety_check(folder / kw["shots"]), shots=shots)
 
 
 @mcp.tool()

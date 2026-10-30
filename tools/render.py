@@ -76,11 +76,13 @@ def probe(path: Path) -> dict:
             "video_codec": v.get("codec_name"), "audio_codec": a.get("codec_name")}
 
 
-def render(item: Path, cfg: dict, composition: str, name: str = "", version: int = 0, frames: str = "", scale: float = 1.0, stems: bool = False, props: dict | None = None) -> dict:
-    entry = _entry(item)
+def render(item: Path, cfg: dict, composition: str, name: str = "", version: int = 0, frames: str = "", scale: float = 1.0, stems: bool = False, props: dict | None = None, gl: str = "", entry: str = "") -> dict:
+    entry_path = (item / entry) if entry else _entry(item)
+    if not entry_path.is_file():
+        raise RenderError(f"no scene entry at {entry_path}")
     name = re.sub(r"[^a-z0-9-]+", "-", (name or composition).lower()).strip("-")
     public = item / "work" / "public"
-    base = ["npx", "remotion", "render", str(entry), composition]
+    base = ["npx", "remotion", "render", str(entry_path), composition] + (["--gl", gl] if gl else [])
     common = ["--public-dir", str(public), "--codec", cfg.get("codec", "h264"), "--image-format", cfg.get("image_format", "jpeg")]
     logs = item / "work" / "render-logs"
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")

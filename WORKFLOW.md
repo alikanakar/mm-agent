@@ -18,7 +18,7 @@ One item at a time. Stages in order. The two gates are stops: you wait for the h
    - **Characters.** Only when a character recurs. A character sheet is made as a sample and saved under `characters/` or the series folder.
    - **Choices for you.** The rows the human picks: the voice (two or three sentences of the real script per candidate), the music direction (ten-second samples), the look (a few stills), and when the piece has such a moment, five whole story lines (open, turn, end) from safe to bold. Add a row only when the idea brings another taste decision.
    - **Acceptance criteria.** Numbered, checkable. Name any outlier that is deliberate (a long silence, a dark stretch, a loud hit) so the check report lists it as on purpose, not as a fail.
-   - **Budget.** `budget_usd` and `samples_usd`, with the samples already made and their cost.
+   - **Budget.** `budget_usd` and `samples_budget_usd`, with the samples already made and their cost.
    - **Open questions.**
    For a new series, write the bible first (template in `craft-story`); every episode plan reads it.
 
@@ -74,7 +74,7 @@ thread:
 idea:
 series:
 budget_usd: 2.0
-samples_usd: 0.15
+samples_budget_usd: 0.15
 ---
 ```
 

@@ -63,7 +63,7 @@ Default project: `projects/closemind/`.
 
 ## Money
 - Paid calls only inside an item whose plan sets `budget_usd`. Receipts land in `work/receipts.jsonl`; never edit them.
-- Before Gate 1 you may spend only `samples_usd` (default 0.15), on samples: two or three sentences of speech, ten seconds of music, two or three images. List every sample in the plan with its cost.
+- Before Gate 1 you may spend only `samples_budget_usd` (default 0.15), on samples: two or three sentences of speech, ten seconds of music, two or three images. List every sample in the plan with its cost.
 - A paid call over 0.10 is preceded by a sample, unless the human already chose from samples for this item.
 - Estimate first when the cost is not obvious. Answer cost questions from `ledger_query`, not from memory.
 - Every generated sound is saved to the brand's sound library with its sidecar. Reusing one is listed in the plan.

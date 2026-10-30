@@ -1,70 +1,84 @@
 # Workflow
 
-One item at a time. Stages in order; the two gates are stops where you wait for the human's answer and nothing continues until it is recorded.
+One item at a time. Stages in order. The two gates are stops: you wait for the human's answer and nothing continues until it is recorded.
 
 ## Stages
 
-1. **Clarify.** Read `brand/BRAND.md`, `brand/claims.md`, `brand/taste.md`, then the three skills the item needs: `format-<format>`, `register-<register>`, `platform-<platform>`. Fill in everything you can from them. Then ask the human only what still changes the plan, once, in one message, each question with a proposed default so they can answer "defaults". What the brief already settles is not a question: state it in one line above the questions as assumptions. If the prompt contradicts any file, add that as a question with the file's rule as the default. Do not create the item folder yet.
-2. **Plan.** Call `create_item` with a slug. Write `plan.md` from the template below. For a piece built on real events, Plan also does the research and the sourcing before Gate 1: a fact sheet from primary sources with a URL per fact, the script from those facts, a shot list, and a `stock_search` per archival shot so the plan names real candidates by title and licence and marks the gaps as graphics; nothing is downloaded or generated before Gate 1. Before choosing an archetype, run `ledger_query` for recent items of the same format and pick one not used by them, unless the item belongs to a series.
-3. **Gate 1.** Show the plan, ask for approval, wait. Record the answer with `record_gate`. If rejected with changes, edit `plan.md` and ask again. After approval the plan is frozen.
-4. **Draft and produce.** Write the copy into `copy/`, following the plan's outline part by part. Any intermediate material goes into `work/`.
-5. **Check.** Verify every acceptance criterion in the plan and every hard limit in the platform skill. Write `checks/report.md`: one line per criterion, pass or fail, and the fix applied for any fail.
-6. **Gate 2.** Show the final copy and the check report, ask for approval, wait. Record with `record_gate`. If rejected, fix, re-check, ask again. Every iteration the human sees is a new version, never an overwrite: renders as `renders/<name>.vN.mp4` (or `.png`), plan changes as `plan.vN.md` with their own `budget_usd` when the budget moves, the check report appended per version. On approval, copy the approved `vN` to `renders/<name>.<ext>`; that unsuffixed file is the only one Publish hands over.
-7. **Publish.** The human posts by hand. Tell them exactly which file to post. When they report back the post URL, record it with `record_gate` using gate `posted`.
+1. **Clarify.** Read `brand/BRAND.md`, `brand/claims.md`, `brand/taste.md`, then the skills the item needs: `format-<format>`, `register-<register>`, `platform-<platform>`, and the crafts the work will use. If the idea needs a register or format that does not exist, say so and plan it anyway. Ask the human only what still changes the plan, once, in one message, each question with a proposed default. What the brief already settles is an assumption, stated in one line above the questions. If the prompt contradicts any file, add that as a question with the file's rule as the default. Do not create the item folder yet.
+
+2. **Plan.** Call `create_item` with a slug. It creates the folder, the scene and public folders, and writes the plan headings. Fill the plan, section by section, in this order:
+   - **Brief.** The ask as the human gave it, the Clarify answers, overrides.
+   - **Goal.**
+   - **Audience.** The segments this is for, as hypotheses. Mark the primary one.
+   - **Concept.** Format, register, platform, and the one idea the piece carries. The story shape, picked from the menu in `craft-story` or new, and why.
+   - **Research.** Only for pieces that touch real events. A fact sheet: one line per fact, primary or secondary marked, source address with its fetch status and date from `source_check`. Dead addresses replaced by an archived copy. The script softens anything that rests on a secondary source. Photographs are checked against the dates of the events.
+   - **Script.** The words, with a rough length estimate.
+   - **Shot list.**
+   - **Assets.** Each asset says what it must look like. Real-looking: archive first (`stock_search`), generation only when the archive has nothing. Stylised: generation. Check the resolution you can actually download before giving a clip a full-frame role. List found, not found, to generate, and which sounds come from the library. Nothing is downloaded or generated before Gate 1 except the samples.
+   - **Characters.** Only when a character recurs. A character sheet is made as a sample and saved under `characters/` or the series folder.
+   - **Choices for you.** The rows the human picks: the voice (two or three sentences of the real script per candidate), the music direction (ten-second samples), the look (a few stills), and when the piece has such a moment, five whole story lines (open, turn, end) from safe to bold. Add a row only when the idea brings another taste decision.
+   - **Acceptance criteria.** Numbered, checkable. Name any outlier that is deliberate (a long silence, a dark stretch, a loud hit) so the check report lists it as on purpose, not as a fail.
+   - **Budget.** `budget_usd` and `samples_usd`, with the samples already made and their cost.
+   - **Open questions.**
+   For a new series, write the bible first (template in `craft-story`); every episode plan reads it.
+
+3. **Gate 1.** Show the plan, ask for approval, wait. Record with `record_gate`. If rejected with changes, edit `plan.md` and ask again. After approval the plan is frozen.
+
+4. **Produce.**
+   - Speech one call per paragraph, with the previous and next text for continuity. Then level every speech file to one loudness (the render tool does it).
+   - Sounds: look in the brand's sound library first, then generate. Music at the length the piece needs, or shorter and starting later. Cut music only at its quiet spots.
+   - Archive files through `stock_fetch`; it writes a frame-width working copy beside any original that is wider, and the scene uses the copy. Generated stills: look at them, then `trim` if they carry borders.
+   - Build the scene in `work/scene/` with the shared library (`tools/remotion/mm/`) when the plan's register has a kit, or from scratch. Forking a kit into the item is allowed. Items import shared code; they never paste it.
+   - Render stills of key moments and look at them before the first full render.
+   - Render with the `render` tool, always as the next `vN`. For an iteration: a visual change inside one scene re-renders that scene's frames and `stitch` joins them; a timing change re-renders from that cut to the end; a change to a shared file re-renders everything. A half-size proxy is fine for a quick look.
+   - Diagnose a visual problem from `check` on a frame range, never from one grabbed frame.
+
+5. **Check.** Run `check` on the render and `audio_profile` on the stems. Both are advisory: they report numbers, they never block. Write `checks/report.md`, one section per version: the file's numbers (length, size, dimensions), dark or frozen frames, loudness and silence, unmatched cue words, the sources' fetch status, every acceptance criterion as pass, fail or deliberate, and a **Mix** section: the loudness chart, the deliberate list, and three short lines on what the voice, the music and the effects do and where they clash. Fix what is a real fail, then re-check.
+
+6. **Gate 2.** Show the render and the report, ask for approval, wait. Record with `record_gate`. If rejected, fix, re-check, ask again. Every iteration the human sees is a new version: `renders/<name>.vN.<ext>`, `plan.vN.md` when the plan moves (with its own `budget_usd` when the budget moves), the report appended per version. The human can ask for the stems at any time. Write `work/notes.md`: what was learned, and anything you propose for the shared library (it moves only when the human says so). On approval, copy the approved `vN` to `renders/<name>.<ext>`; that unsuffixed file is the only one Publish hands over.
+
+7. **Publish.** The human posts by hand. Tell them exactly which file to post. When they report the post URL, record it with `record_gate` using gate `posted`.
 
 Run `ledger_rebuild` at the start of a session and after Gate 2.
 
 ## Item folder
 
-Created by `create_item`, never by hand. Name: four-digit id plus slug, for example `output/0001-cold-call-opener/`.
+Created by `create_item`, never by hand. Name: four-digit id plus slug, for example `output/0006-wells-fargo-sales-scandal/`.
 
 ```
-plan.md        the contract; frozen at Gate 1
+plan.md        the contract; frozen at Gate 1; later versions as plan.vN.md
 log.md         gate lines, appended by record_gate only
-copy/          the words, one file per platform: x.md, linkedin.md …
-work/          scratch; scene/ for Remotion source, audio/ for voice, music, sfx and their timing files, receipts.jsonl for every paid call, stock/ for fetched stock video with its provenance sidecars
-checks/        report.md, one section per version
+copy/          the words, one file per platform
+work/          scene/ Remotion source; public/ links to brand assets, audio, images, stock, frames;
+               audio/ speech, music, sfx and their words files; images/ generated and working copies;
+               stock/ archive files with sidecars and sources.md; segments/ range renders per version;
+               stems/ separate audio tracks when rendered; receipts.jsonl every paid call; notes.md
+checks/        report.md, one section per version; the loudness chart per version
 renders/       every version shown to the human as <name>.vN.<ext>; the approved one copied to <name>.<ext>
 results/       what the human drops in after posting
 ```
 
 File names are lowercase, hyphenated, no spaces, no dates.
 
-## plan.md template
+## plan.md front matter
 
 ```markdown
 ---
-id: 0001
-slug: cold-call-opener
-format: tweet
-register: text-native
-platform: x
-archetype: contrarian-claim
-thread:          # number of posts, or empty for a single post
-idea:            # i-0001 or empty when started from a prompt
-series:          # empty unless part of a series
-budget_usd: 0
+id: 0006
+slug: wells-fargo-sales-scandal
+format: short-documentary
+register: mixed-media
+platform: youtube
+archetype:
+thread:
+idea:
+series:
+budget_usd: 2.0
+samples_usd: 0.15
 ---
-
-## Brief
-The ask, as the human gave it, plus the answers from Clarify.
-Overrides: any file rule the human set aside for this item, or "none".
-
-## Goal and audience
-Two sentences.
-
-## Concept
-The archetype and the one idea the piece carries. Why this angle.
-
-## Outline
-One line per part, in order: the job of that part and the point it makes. Points, not finished sentences; the hook may be quoted as a candidate line. The format skill says what the parts are for this format.
-
-## Acceptance criteria
-- Numbered, checkable lines. Each one is verified in Check. They refer to the outline's parts, so Check confirms the copy follows the approved structure in order.
-
-## Open questions
-Anything unresolved, or "none".
 ```
+
+The headings follow the Plan stage above, in that order. Sections that do not apply (Research, Characters) are left with "none".
 
 ## Log lines
 

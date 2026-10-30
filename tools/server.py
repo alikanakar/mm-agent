@@ -1,10 +1,11 @@
-"""mm-agent structural tools, exposed as one MCP server (stdio).
+"""mm-agent tools, exposed as one MCP server (stdio). This file is the only place tools are defined; modules implement them.
 
 Structure: create_item, record_gate, ledger_rebuild, ledger_query.
-Money: tts, stt, music, sfx (ElevenLabs, tools/eleven.py); replicate, face_crop (Replicate, tools/replicate_api.py).
-Free stock video: stock_search, stock_fetch (Wikimedia Commons, tools/stock.py).
-Each paid call writes a receipt to the item's work/receipts.jsonl; the ledger sums them.
-The ledger is an index rebuilt from the item folders; nothing writes rows directly.
+Money: tts, stt, music, sfx (ElevenLabs, eleven.py); replicate, face_crop (Replicate, replicate_api.py).
+Archive: stock_search, stock_fetch (Wikimedia Commons, stock.py; policy unrestricted or credited).
+Local and free: render, stitch (render.py); check, audio_profile (checks.py); working_copy, trim (images.py); source_check (research.py).
+Config is two layers: tools/models.json (core) with the brand's models.json over it (config.py).
+Each paid call writes a receipt to the item's work/receipts.jsonl; the ledger sums them. Before Gate 1 only samples_budget_usd may be spent.
 Run: .venv/bin/python tools/server.py   (registered in .mcp.json)
 """
 from __future__ import annotations
@@ -18,13 +19,20 @@ from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
 
+import checks
+import config
 import eleven
+import images
+import render as render_mod
 import replicate_api
+import research
 import stock
 
 ROOT = Path(__file__).resolve().parent.parent
 PROJECTS = ROOT / "projects"
-SUBDIRS = ["copy", "work", "checks", "results"]
+SUBDIRS = ["copy", "work", "checks", "results", "renders", "work/scene", "work/public", "work/audio", "work/images", "work/stock"]
+PUBLIC_LINKS = {"audio": "../audio", "images": "../images", "stock": "../stock", "frames": "../frames"}
+PLAN_HEADINGS = ["Brief", "Goal", "Audience", "Concept", "Research", "Script", "Shot list", "Assets", "Characters", "Choices for you", "Acceptance criteria", "Budget", "Open questions"]
 GATES = {"gate1", "gate2", "posted"}
 DECISIONS = {"approved", "rejected"}
 LOG_RE = re.compile(r'^(\S+) (\S+) (\S+)(?: (sha256:[0-9a-f]{64}))?(?: "(.*)")?$')
@@ -68,8 +76,8 @@ def _gate_lines(log: Path) -> list[dict]:
 
 
 @mcp.tool()
-def create_item(slug: str, project: str = "closemind") -> str:
-    """Create the next item folder: output/<4-digit id>-<slug>/ with copy/, work/, checks/, results/ and an empty plan.md and log.md. Returns the folder path. Call once per item, before writing the plan."""
+def create_item(slug: str, project: str = "closemind", format: str = "", register: str = "", platform: str = "") -> str:
+    """Create the next item folder: output/<4-digit id>-<slug>/ with copy/, work/ (scene, public with links to brand assets, audio, images, stock, frames), checks/, renders/, results/, a plan.md with the front matter and the required headings, and an empty log.md. Returns the folder path. Call once per item, before writing the plan."""
     try:
         p = _project(project)
     except ValueError as e:
@@ -81,7 +89,15 @@ def create_item(slug: str, project: str = "closemind") -> str:
     item = p / "output" / f"{max(ids, default=0) + 1:04d}-{slug}"
     for sub in SUBDIRS:
         (item / sub).mkdir(parents=True, exist_ok=True)
-    (item / "plan.md").touch()
+    pub = item / "work" / "public"
+    links = {"assets": "../../../../brand/assets", **PUBLIC_LINKS}
+    for name, target in links.items():
+        link = pub / name
+        if not link.exists() and not link.is_symlink():
+            link.symlink_to(target)
+    fm = [f"id: {item.name[:4]}", f"slug: {slug}", f"format: {format}", f"register: {register}", f"platform: {platform}", "archetype:", "thread:", "idea:", "series:", "budget_usd: 0", "samples_budget_usd: 0.15"]
+    body = "\n\n".join(f"## {h}\n" for h in PLAN_HEADINGS)
+    (item / "plan.md").write_text("---\n" + "\n".join(fm) + "\n---\n\n" + body, encoding="utf-8")
     (item / "log.md").touch()
     return str(item.relative_to(ROOT))
 
@@ -167,13 +183,19 @@ def ledger_query(sql: str, project: str = "closemind") -> str:
 
 
 def _budget(folder: Path) -> float:
-    """budget_usd from the latest plan.vN.md that carries one, else plan.md."""
+    """What may be spent in total on this item right now. Before Gate 1 is approved: samples_budget_usd (default 0.15), for
+    samples only. After: budget_usd from the latest plan.vN.md that carries one, else plan.md."""
+    gates = _gate_lines(folder / "log.md")
+    approved = any(g["gate"] == "gate1" and g["decision"] == "approved" for g in gates)
+    fm0 = _frontmatter(folder / "plan.md")
+    if not approved:
+        return float(fm0.get("samples_budget_usd") or 0.15)
     plans = sorted(folder.glob("plan.v*.md"), key=lambda p: int(re.search(r"v(\d+)", p.name).group(1)))
     for p in reversed(plans):
         b = _frontmatter(p).get("budget_usd")
         if b:
             return float(b)
-    return float(_frontmatter(folder / "plan.md").get("budget_usd") or 0)
+    return float(fm0.get("budget_usd") or 0)
 
 
 def _paid(project: str, item: str, fn, **kw) -> str:
@@ -200,15 +222,15 @@ def stt(item: str, file: str, estimate_only: bool = False, project: str = "close
 
 
 @mcp.tool()
-def music(item: str, name: str, prompt: str, length_ms: int, instrumental: bool = True, estimate_only: bool = False, project: str = "closemind") -> str:
-    """Generate a music bed with ElevenLabs Music from a text prompt. length_ms 3000 up to max_length_ms in models.json. Writes work/audio/<name>.mp3 and a receipt. Billed per minute; estimate_only=true returns the cost first."""
-    return _paid(project, item, eleven.music, name=name, prompt=prompt, length_ms=length_ms, instrumental=instrumental, estimate_only=estimate_only)
+def music(item: str, name: str, prompt: str, length_ms: int, instrumental: bool = True, estimate_only: bool = False, library: bool = True, tags: str = "", project: str = "closemind") -> str:
+    """Generate a music cue with ElevenLabs Music from a text prompt. length_ms 3000 up to max_length_ms in models.json. Writes work/audio/<name>.mp3 and a receipt, and saves a copy with a sidecar into the brand's audio library (brand/assets/audio/music, index.md) unless library=false; tags is a short mood list for the index. Look in the library index before generating. Billed per minute; estimate_only=true returns the cost first."""
+    return _paid(project, item, eleven.music, name=name, prompt=prompt, length_ms=length_ms, instrumental=instrumental, estimate_only=estimate_only, library=library, tags=tags)
 
 
 @mcp.tool()
-def sfx(item: str, name: str, text: str, duration_seconds: float, loop: bool = False, estimate_only: bool = False, project: str = "closemind") -> str:
-    """Generate one sound effect with ElevenLabs from a text description. duration_seconds 0.5 up to max_seconds in models.json; loop=true for a seamless loop. Writes work/audio/<name>.mp3 and a receipt. estimate_only=true returns the cost first."""
-    return _paid(project, item, eleven.sfx, name=name, text=text, duration_seconds=duration_seconds, loop=loop, estimate_only=estimate_only)
+def sfx(item: str, name: str, text: str, duration_seconds: float, loop: bool = False, estimate_only: bool = False, library: bool = True, tags: str = "", project: str = "closemind") -> str:
+    """Generate one sound effect with ElevenLabs from a text description. duration_seconds 0.5 up to max_seconds in models.json; loop=true for a seamless loop. Writes work/audio/<name>.mp3 and a receipt, and saves a copy with a sidecar into the brand's audio library (brand/assets/audio/foley, index.md) unless library=false. Look in the library index before generating. estimate_only=true returns the cost first."""
+    return _paid(project, item, eleven.sfx, name=name, text=text, duration_seconds=duration_seconds, loop=loop, estimate_only=estimate_only, library=library, tags=tags)
 
 
 def _replicate(project: str, item: str, fn, **kw) -> str:
@@ -242,15 +264,70 @@ def _stock(project: str, item: str, fn, **kw) -> str:
 
 
 @mcp.tool()
-def stock_search(item: str, query: str, max_seconds: float = 60, min_height: int = 720, limit: int = 10, kind: str = "video", project: str = "closemind") -> str:
-    """Search Wikimedia Commons for stock video (kind=video) or still photographs (kind=image) that are free to use with no conditions (CC0 or public domain only; anything needing attribution is excluded). Returns title, description, licence, author, seconds, source size and the WebM derivatives available. Keyword search is loose: read the descriptions. Results are cached in the item's work/stock/."""
-    return _stock(project, item, stock.search, query=query, max_seconds=max_seconds, min_height=min_height, limit=limit, kind=kind)
+def stock_search(item: str, query: str, max_seconds: float = 60, min_height: int = 720, limit: int = 10, kind: str = "video", policy: str = "", project: str = "closemind") -> str:
+    """Search Wikimedia Commons for video (kind=video) or still photographs (kind=image). policy: empty for the brand default (unrestricted: CC0 and public domain only) or "credited" (also CC BY and CC BY-SA; only when the plan allows it, and then every such file needs a credits card). Use two or three words: Commons needs every word to match, and a query that finds nothing is retried with fewer words. Returns title, description, year, licence, author, attribution_required, seconds, source size and the derivatives available. Read the descriptions and check the year. Results are cached in the item's work/stock/."""
+    return _stock(project, item, stock.search, query=query, max_seconds=max_seconds, min_height=min_height, limit=limit, kind=kind, policy=policy)
 
 
 @mcp.tool()
-def stock_fetch(item: str, title: str, max_height: int = 1080, project: str = "closemind") -> str:
-    """Download one Commons video (a title from stock_search) as its best WebM derivative up to max_height into work/stock/, with a provenance sidecar JSON and a line in work/stock/sources.md. Refuses anything that is not CC0 or public domain without conditions. No cost."""
-    return _stock(project, item, stock.fetch, title=title, max_height=max_height)
+def stock_fetch(item: str, title: str, max_height: int = 1080, policy: str = "", project: str = "closemind") -> str:
+    """Download one Commons file (a title from stock_search): videos as the best transcode up to max_height, images as the largest standard width, into work/stock/, with a provenance sidecar JSON and a line in work/stock/sources.md. An image wider than the frame also gets a working copy beside it; the scene uses the copy. policy as in stock_search; a credited file records its credit_line in the sidecar and in sources.md. No cost."""
+    return _stock(project, item, stock.fetch, title=title, max_height=max_height, policy=policy)
+
+
+def _local(project: str, item: str, fn, **kw) -> str:
+    try:
+        folder = _item_folder(item, project)
+        return json.dumps(fn(folder, **kw), ensure_ascii=False)
+    except (ValueError, KeyError, OSError, render_mod.RenderError, checks.CheckError, images.ImageError) as e:
+        return f"error: {e}"
+
+
+@mcp.tool()
+def render(item: str, composition: str, name: str = "", version: int = 0, frames: str = "", scale: float = 1.0, stems: bool = False, props: dict | None = None, project: str = "closemind") -> str:
+    """Render the item's scene (work/scene/index.tsx) with Remotion. Default: the next renders/<name>.vN.mp4 (name defaults to the composition id); an existing version is never overwritten. frames="a-b": render only that range as a segment under work/segments/<name>.vN/ (pixel-identical to those frames of a full render); join segments with stitch. scale=0.5: a half-size proxy under work/proxy/ for a quick look. stems=true: render the audio stems (voice, music, sfx, ambience) as wav files under work/stems/<name>.vN/ by passing {"stem": name} as props; the composition must honour the stem prop. Browser console lines tagged [cue-miss] are returned. No cost; takes minutes."""
+    cfg = config.section(_project(project), "render") if "render" in config.load(_project(project)) else {}
+    return _local(project, item, lambda folder, **kw: render_mod.render(folder, cfg, **kw), composition=composition, name=name, version=version, frames=frames, scale=scale, stems=stems, props=props)
+
+
+@mcp.tool()
+def stitch(item: str, composition: str, name: str = "", version: int = 0, props: dict | None = None, project: str = "closemind") -> str:
+    """Join the segments of work/segments/<name>.vN/ (contiguous frame ranges) into renders/<name>.vN.mp4 with stream copy, render the audio once as wav and mux it, and write a manifest naming the ranges the version came from. Use after rendering only the frames that changed."""
+    cfg = config.section(_project(project), "render") if "render" in config.load(_project(project)) else {}
+    return _local(project, item, lambda folder, **kw: render_mod.stitch(folder, cfg, **kw), composition=composition, name=name, version=version, props=props)
+
+
+@mcp.tool()
+def check(item: str, file: str, write: bool = False, version_label: str = "", project: str = "closemind") -> str:
+    """Measure a render, an image or an audio file. Advisory: numbers, never a refusal. Video: length, size, dimensions, fps, codecs, a luma scan of every frame (isolated dark frames and dark runs away from the fades, frozen runs), loudness (LUFS, true peak, mean, max) and silences over 1.5 s. write=true appends a numbers block under version_label in checks/report.md. Outliers the plan names as deliberate are on purpose."""
+    return _local(project, item, checks.check, file=file, write=write, version_label=version_label)
+
+
+@mcp.tool()
+def audio_profile(item: str, stems_dir: str, write: bool = False, version_label: str = "", project: str = "closemind") -> str:
+    """Profile the audio stems in work/stems/<name>.vN/ (from render stems=true): per-second loudness of each stem, the music's quiet points (where to cut or fade), the seconds where music sits less than 6 LU under the voice, sudden music rises, and a PNG chart in checks/. write=true appends a mix block to checks/report.md. Advisory."""
+    return _local(project, item, checks.audio_profile, stems_dir=stems_dir, write=write, version_label=version_label)
+
+
+@mcp.tool()
+def working_copy(item: str, image: str, max_width: int = 1920, project: str = "closemind") -> str:
+    """Make a copy of an image no wider than max_width beside the original (<stem>.<width>.jpg) and return its path. Any image wider than the frame can make Chrome drop black frames in a parallel render; scenes use the copy, the original stays for provenance. stock_fetch does this automatically; use it for generated or user-supplied images."""
+    return _local(project, item, lambda folder, **kw: images.working_copy(folder / kw["image"], kw["max_width"]), image=image, max_width=max_width)
+
+
+@mcp.tool()
+def trim(item: str, image: str, tolerance: int = 18, pad: int = 0, project: str = "closemind") -> str:
+    """Crop a uniform border (paper margins, panel frames) off a generated still, writing <stem>.trim.<ext> beside it. Look at the image first; run this only when it has a border."""
+    return _local(project, item, lambda folder, **kw: images.trim(folder / kw["image"], tolerance=kw["tolerance"], pad=kw["pad"]), image=image, tolerance=tolerance, pad=pad)
+
+
+@mcp.tool()
+def source_check(urls: list[str]) -> str:
+    """Check that each source address is live: status, final address, title, date. A dead or refused address is looked up in the Wayback Machine and the archived copy is returned for the fact sheet. Serial and polite; no page content is stored. Free."""
+    try:
+        return json.dumps(research.source_check(urls), ensure_ascii=False)
+    except Exception as e:
+        return f"error: {e}"
 
 
 if __name__ == "__main__":

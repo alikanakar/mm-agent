@@ -30,10 +30,12 @@ class StockError(Exception):
 
 
 def load_config(project_dir: Path) -> dict:
-    cfg = json.loads((project_dir / "brand" / "models.json").read_text(encoding="utf-8")).get("commons")
-    if not cfg:
-        raise StockError('no "commons" section in brand/models.json')
-    return cfg
+    """The "commons" section of the two-layer config (tools/models.json with the brand's models.json over it)."""
+    import config
+    try:
+        return config.section(project_dir, "commons")
+    except KeyError as e:
+        raise StockError(str(e))
 
 
 def _now() -> str:
@@ -117,6 +119,7 @@ def _playable(p: dict, ii: dict) -> list[dict]:
 
 
 _FREE = {"cc0", "public domain", "pd"}
+_CREDITED = ("cc by", "cc-by")
 
 
 def _free(em: dict) -> bool:
@@ -126,28 +129,72 @@ def _free(em: dict) -> bool:
     return any(k in short for k in _FREE) and attr != "true" and not restr
 
 
-def search(item: Path, cfg: dict, query: str, max_seconds: float = 60, min_height: int = 720, limit: int = 10, kind: str = "video") -> dict:
-    """Search Commons for free-to-use video or still images; results cached per item."""
+def _allowed(em: dict, policy: str) -> bool:
+    """unrestricted: CC0 and public domain only. credited: also CC BY and CC BY-SA (any version), never NC or ND."""
+    if _free(em):
+        return True
+    if policy != "credited":
+        return False
+    short = (em.get("LicenseShortName", {}).get("value") or "").lower()
+    restr = (em.get("Restrictions", {}).get("value") or "").strip()
+    return short.startswith(_CREDITED) and "nc" not in short and "nd" not in short and not restr
+
+
+def _pages(data: dict) -> list[dict]:
+    pages = (data.get("query") or {}).get("pages") or []
+    return list(pages.values()) if isinstance(pages, dict) else list(pages)
+
+
+def _year(em: dict) -> str:
+    for k in ("DateTimeOriginal", "DateTime"):
+        v = (em.get(k, {}).get("value") or "")
+        m = re.search(r"(1[89]\d\d|20\d\d)", v)
+        if m:
+            return m.group(1)
+    return ""
+
+
+def _policy(cfg: dict, policy: str) -> str:
+    pol = policy or cfg.get("policy", "unrestricted")
+    if pol not in ("unrestricted", "credited"):
+        raise StockError("policy must be unrestricted or credited")
+    return pol
+
+
+def search(item: Path, cfg: dict, query: str, max_seconds: float = 60, min_height: int = 720, limit: int = 10, kind: str = "video", policy: str = "") -> dict:
+    """Search Commons for video or still images under the licence policy; results cached per item.
+    Commons search needs every word to match, so a query that finds nothing is retried with fewer words (the last word dropped), down to two."""
     if kind not in ("video", "image"):
         raise StockError("kind must be video or image")
+    pol = _policy(cfg, policy)
     limit = max(1, min(int(limit), 20))
-    key = hashlib.sha256(json.dumps([kind, query, max_seconds, min_height, limit]).encode()).hexdigest()[:12]
+    key = hashlib.sha256(json.dumps([kind, query, max_seconds, min_height, limit, pol]).encode()).hexdigest()[:12]
     cache = item / "work" / "stock" / f"search-{key}.json"
     if cache.is_file():
         return {**json.loads(cache.read_text(encoding="utf-8")), "cached": True}
-    data = _api(cfg, {
-        "action": "query", "generator": "search", "gsrnamespace": "6", "gsrlimit": str(limit * 2),
-        "gsrsearch": f"filetype:{'video' if kind == 'video' else 'bitmap'} haslicense:unrestricted {query}",
-        "prop": "imageinfo|videoinfo", "iiprop": "url|size|mime|extmetadata",
-        "iiextmetadatafilter": "LicenseShortName|LicenseUrl|AttributionRequired|Attribution|Artist|Credit|Restrictions|ImageDescription",
-        "viprop": "derivatives|size",
-    })
+    words = query.split()
+    tried = []
+    pages: list[dict] = []
+    while words:
+        q = " ".join(words)
+        tried.append(q)
+        data = _api(cfg, {
+            "action": "query", "generator": "search", "gsrnamespace": "6", "gsrlimit": str(limit * 2),
+            "gsrsearch": f"filetype:{'video' if kind == 'video' else 'bitmap'} " + ("haslicense:unrestricted " if pol == "unrestricted" else "") + q,
+            "prop": "imageinfo|videoinfo", "iiprop": "url|size|mime|extmetadata",
+            "iiextmetadatafilter": "LicenseShortName|LicenseUrl|AttributionRequired|Attribution|Artist|Credit|Restrictions|ImageDescription|DateTimeOriginal|DateTime",
+            "viprop": "derivatives|size",
+        })
+        pages = _pages(data)
+        if pages or len(words) <= 2:
+            break
+        words = words[:-1]
     out = []
-    for p in data.get("query", {}).get("pages", []):
+    for p in pages:
         ii = (p.get("imageinfo") or [{}])[0]
         em = ii.get("extmetadata", {})
         dur = float(ii.get("duration") or 0)
-        if not _free(em):
+        if not _allowed(em, pol):
             continue
         if kind == "video":
             if dur > max_seconds or dur <= 0:
@@ -165,6 +212,8 @@ def search(item: Path, cfg: dict, query: str, max_seconds: float = 60, min_heigh
             "license": em.get("LicenseShortName", {}).get("value"),
             "license_url": em.get("LicenseUrl", {}).get("value"),
             "author": _strip(em.get("Attribution", {}).get("value") or em.get("Artist", {}).get("value", "")),
+            "attribution_required": str(em.get("AttributionRequired", {}).get("value", "")).lower() == "true",
+            "year": _year(em),
             "seconds": round(dur, 1),
             "source_width": ii.get("width"), "source_height": ii.get("height"),
             "page": ii.get("descriptionurl"),
@@ -172,14 +221,16 @@ def search(item: Path, cfg: dict, query: str, max_seconds: float = 60, min_heigh
         })
         if len(out) >= limit:
             break
-    res = {"kind": kind, "query": query, "policy": "unrestricted (CC0 and public domain only)", "results": out, "searched_at": _now()}
+    res = {"kind": kind, "query": query, "queries_tried": tried, "policy": pol, "results": out, "searched_at": _now()}
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     return {**res, "cached": False}
 
 
-def fetch(item: Path, cfg: dict, title: str, max_height: int = 1080) -> dict:
-    """Download the best WebM derivative up to max_height into work/stock/, with a provenance sidecar."""
+def fetch(item: Path, cfg: dict, title: str, max_height: int = 1080, policy: str = "") -> dict:
+    """Download the best derivative up to max_height into work/stock/, with a provenance sidecar. Images wider than the
+    composition also get a working copy beside the original (the scene uses the copy)."""
+    pol = _policy(cfg, policy)
     if not title.startswith("File:"):
         title = "File:" + title
     data = _api(cfg, {
@@ -187,14 +238,14 @@ def fetch(item: Path, cfg: dict, title: str, max_height: int = 1080) -> dict:
         "iiextmetadatafilter": "LicenseShortName|LicenseUrl|AttributionRequired|Attribution|Artist|Credit|Restrictions",
         "iiurlwidth": str(THUMB_WIDTH), "viprop": "derivatives|size",
     })
-    pages = data.get("query", {}).get("pages", [])
+    pages = _pages(data)
     if not pages or pages[0].get("missing"):
         raise StockError(f"no such file on Commons: {title}")
     p = pages[0]
     ii = (p.get("imageinfo") or [{}])[0]
     em = ii.get("extmetadata", {})
-    if not _free(em):
-        raise StockError(f"{title} is not CC0/public domain without conditions ({em.get('LicenseShortName', {}).get('value')}); policy is unrestricted only")
+    if not _allowed(em, pol):
+        raise StockError(f"{title} is {em.get('LicenseShortName', {}).get('value')}; not allowed under policy {pol}")
     if ii.get("mime") in ("image/jpeg", "image/png"):
         # the standard-width thumbnail, or the original when the image is smaller than that width
         # always a standard-width thumbnail, the largest one smaller than the image; originals get HTTP 429
@@ -220,10 +271,21 @@ def fetch(item: Path, cfg: dict, title: str, max_height: int = 1080) -> dict:
     side = {
         "title": title, "page": ii.get("descriptionurl"), "license": em.get("LicenseShortName", {}).get("value"), "license_url": em.get("LicenseUrl", {}).get("value"),
         "author": _strip(em.get("Attribution", {}).get("value") or em.get("Artist", {}).get("value", "")), "credit": _strip(em.get("Credit", {}).get("value", "")),
-        "attribution_required": False, "derivative": best.get("key"), "width": best.get("width"), "height": best.get("height"),
+        "attribution_required": not _free(em), "policy": pol, "derivative": best.get("key"), "width": best.get("width"), "height": best.get("height"),
         "seconds": round(float(ii.get("duration") or 0), 1), "fetched_at": _now(), "file": str(dest.relative_to(item)),
     }
+    if side["attribution_required"]:
+        side["credit_line"] = f"{title[5:]} by {side['author'] or 'unknown author'}, {side['license']}, via Wikimedia Commons"
+    result = {"file": side["file"], "license": side["license"], "attribution_required": side["attribution_required"], "seconds": side["seconds"], "width": side["width"], "height": side["height"], "bytes": dest.stat().st_size}
+    if dest.suffix.lower() in (".jpg", ".jpeg", ".png"):
+        import images
+        wc = images.working_copy(dest, int(cfg.get("working_copy_max_width", 1920)))
+        if wc.get("copied"):
+            side["working_copy"] = str(Path(wc["file"]).relative_to(item))
+            result["working_copy"] = side["working_copy"]
+            result["note"] = "the scene should use working_copy; the original stays for provenance"
     dest.with_suffix(".json").write_text(json.dumps(side, ensure_ascii=False, indent=1), encoding="utf-8")
+    result["sidecar"] = str(dest.with_suffix(".json").relative_to(item))
     with (item / "work" / "stock" / "sources.md").open("a", encoding="utf-8") as f:
-        f.write(f"- {dest.name}: {title}, {side['license']}, {side['author'] or 'unknown author'}, {side['page']}\n")
-    return {"file": side["file"], "sidecar": str(dest.with_suffix('.json').relative_to(item)), "license": side["license"], "seconds": side["seconds"], "width": side["width"], "height": side["height"], "bytes": dest.stat().st_size}
+        f.write(f"- {dest.name}: {title}, {side['license']}, {side['author'] or 'unknown author'}, {side['page']}" + (f" · CREDIT REQUIRED: {side['credit_line']}" if side["attribution_required"] else "") + "\n")
+    return result

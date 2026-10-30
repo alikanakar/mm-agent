@@ -31,13 +31,12 @@ class ElevenError(Exception):
 # ---------- config, key, receipts ----------
 
 def load_config(project_dir: Path) -> dict:
-    f = project_dir / "brand" / "models.json"
-    if not f.is_file():
-        raise ElevenError(f"missing {f}")
-    cfg = json.loads(f.read_text(encoding="utf-8")).get("elevenlabs")
-    if not cfg:
-        raise ElevenError(f'no "elevenlabs" section in {f}')
-    return cfg
+    """The "elevenlabs" section of the two-layer config (tools/models.json with the brand's models.json over it)."""
+    import config
+    try:
+        return config.section(project_dir, "elevenlabs")
+    except KeyError as e:
+        raise ElevenError(str(e))
 
 
 def api_key(cfg: dict) -> str:
@@ -239,7 +238,7 @@ def stt(item: Path, cfg: dict, budget_usd: float, file: str, estimate_only: bool
     return {"file": str(out.relative_to(item)), "text": data.get("text", ""), "seconds": seconds, "usd": usd, "cached": False}
 
 
-def music(item: Path, cfg: dict, budget_usd: float, name: str, prompt: str, length_ms: int, instrumental: bool = True, estimate_only: bool = False) -> dict:
+def music(item: Path, cfg: dict, budget_usd: float, name: str, prompt: str, length_ms: int, instrumental: bool = True, estimate_only: bool = False, library: bool = True, tags: str = "") -> dict:
     c = cfg["music"]
     if not (3000 <= length_ms <= int(c.get("max_length_ms", 120000))):
         raise ElevenError(f"music: length_ms must be 3000..{c.get('max_length_ms', 120000)}")
@@ -259,10 +258,13 @@ def music(item: Path, cfg: dict, budget_usd: float, name: str, prompt: str, leng
     out.write_bytes(raw)
     _receipt(item, {"ts": _now(), "tool": "music", "file": str(out.relative_to(item)), "model": c["model_id"], "prompt": prompt,
                     "seconds": length_ms / 1000, "usd": usd, "hash": h, "request_id": headers.get("request-id", "")})
-    return {"file": str(out.relative_to(item)), "seconds": media_seconds(out), "usd": usd, "cached": False}
+    res = {"file": str(out.relative_to(item)), "seconds": media_seconds(out), "usd": usd, "cached": False}
+    if library:
+        res["library"] = _to_library(item, cfg, out, "music", {"name": name, "prompt": prompt, "seconds": length_ms / 1000, "loop": False, "tags": tags, "model": c["model_id"]})
+    return res
 
 
-def sfx(item: Path, cfg: dict, budget_usd: float, name: str, text: str, duration_seconds: float, loop: bool = False, estimate_only: bool = False) -> dict:
+def sfx(item: Path, cfg: dict, budget_usd: float, name: str, text: str, duration_seconds: float, loop: bool = False, estimate_only: bool = False, library: bool = True, tags: str = "") -> dict:
     c = cfg["sfx"]
     if not (0.5 <= duration_seconds <= float(c.get("max_seconds", 10))):
         raise ElevenError(f"sfx: duration_seconds must be 0.5..{c.get('max_seconds', 10)}")
@@ -282,4 +284,25 @@ def sfx(item: Path, cfg: dict, budget_usd: float, name: str, text: str, duration
     out.write_bytes(raw)
     _receipt(item, {"ts": _now(), "tool": "sfx", "file": str(out.relative_to(item)), "model": c["model_id"], "prompt": text,
                     "seconds": duration_seconds, "usd": usd, "hash": h, "request_id": headers.get("request-id", "")})
-    return {"file": str(out.relative_to(item)), "seconds": media_seconds(out), "usd": usd, "cached": False}
+    res = {"file": str(out.relative_to(item)), "seconds": media_seconds(out), "usd": usd, "cached": False}
+    if library:
+        res["library"] = _to_library(item, cfg, out, "foley", {"name": name, "prompt": text, "seconds": duration_seconds, "loop": loop, "tags": tags, "model": c["model_id"]})
+    return res
+
+
+def _to_library(item: Path, cfg: dict, src: Path, shelf: str, meta: dict) -> str:
+    """Save a generated sound into the brand's audio library with a sidecar and an index line. Saving changes nothing by
+    itself; reuse is a choice listed in a plan. The index is what the agent reads first."""
+    project = Path(cfg.get("_project_dir", item.parents[1]))
+    lib = project / "brand" / "assets" / "audio" / shelf
+    lib.mkdir(parents=True, exist_ok=True)
+    dest = lib / src.name
+    if dest.exists() and dest.read_bytes() != src.read_bytes():
+        dest = lib / f"{src.stem}-{item.name[:4]}{src.suffix}"
+    if not dest.exists():
+        dest.write_bytes(src.read_bytes())
+        side = {**meta, "file": dest.name, "shelf": shelf, "from_item": item.name, "saved_at": _now()}
+        dest.with_suffix(".json").write_text(json.dumps(side, ensure_ascii=False, indent=1), encoding="utf-8")
+        with (lib.parent / "index.md").open("a", encoding="utf-8") as f:
+            f.write(f"- {shelf}/{dest.name} · {meta.get('seconds')} s{' · loop' if meta.get('loop') else ''} · {meta.get('tags') or ''} · {str(meta.get('prompt', ''))[:90]} · from {item.name}\n")
+    return str(dest.relative_to(project))

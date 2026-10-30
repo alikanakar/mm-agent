@@ -29,11 +29,12 @@ class ReplicateError(Exception):
 
 
 def load_config(project_dir: Path) -> dict:
-    f = project_dir / "brand" / "models.json"
-    cfg = json.loads(f.read_text(encoding="utf-8")).get("replicate")
-    if not cfg:
-        raise ReplicateError(f'no "replicate" section in {f}')
-    return cfg
+    """The "replicate" section of the two-layer config (tools/models.json with the brand's models.json over it)."""
+    import config
+    try:
+        return config.section(project_dir, "replicate")
+    except KeyError as e:
+        raise ReplicateError(str(e))
 
 
 def token(cfg: dict) -> str:

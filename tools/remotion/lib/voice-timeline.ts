@@ -47,6 +47,8 @@ export function at(track: Track, needle: string, fps: number, offsetFrames = 0, 
       seen++;
     }
   }
+  // Not found: fall back to the track start, and say so. The render tool collects these lines into its result.
+  if (typeof console !== "undefined") console.warn(`[cue-miss] "${needle}" (occurrence ${nth}) not in ${track.file}; using the track start`);
   return track.at + offsetFrames;
 }
 

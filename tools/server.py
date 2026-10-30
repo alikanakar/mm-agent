@@ -299,7 +299,7 @@ def stitch(item: str, composition: str, name: str = "", version: int = 0, props:
 
 @mcp.tool()
 def check(item: str, file: str, write: bool = False, version_label: str = "", project: str = "closemind") -> str:
-    """Measure a render, an image or an audio file. Advisory: numbers, never a refusal. Video: length, size, dimensions, fps, codecs, a luma scan of every frame (isolated dark frames and dark runs away from the fades, frozen runs), loudness (LUFS, true peak, mean, max) and silences over 1.5 s. write=true appends a numbers block under version_label in checks/report.md. Outliers the plan names as deliberate are on purpose."""
+    """Measure a render, an image or an audio file. Advisory: numbers, never a refusal. One ffmpeg pass, about 0.2 s per second of 1080p video (a 7-minute render takes about 90 s; say so before calling; progress is written to work/check-progress.txt). Video: length, size, dimensions, fps, codecs, a luma scan of every frame (isolated dark frames and dark runs away from the fades, frozen runs), loudness (LUFS, true peak, mean, max) and silences over 1.5 s. write=true appends a numbers block under version_label in checks/report.md. Outliers the plan names as deliberate are on purpose."""
     return _local(project, item, checks.check, file=file, write=write, version_label=version_label)
 
 

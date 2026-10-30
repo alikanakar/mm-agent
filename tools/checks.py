@@ -1,6 +1,7 @@
 """Checks: advisory measurements of a render, a still or the audio stems. They report numbers; they never block.
 
-check(file): what the file is (length, size, dimensions, fps, codecs); for video a luma scan of every frame (dark dips,
+check(file): one ffmpeg pass over the file (about 0.2 s per second of 1080p video; progress in work/check-progress.txt, out_time line):
+  what the file is (length, size, dimensions, fps, codecs); for video a luma scan of every frame (dark dips,
   dark runs, frozen runs), loudness (integrated LUFS, true peak, mean volume), silence stretches; for an image its
   dimensions and format. Returns JSON and, with write=True, appends a "numbers" block under a version heading in checks/report.md.
 audio_profile(stems_dir): per-second loudness of each stem, the quiet points of the music stem (where to cut or fade),
@@ -52,6 +53,36 @@ def _luma(path: Path) -> list[float]:
     return [float(m.group(1)) for m in re.finditer(r"YAVG=([\d.]+)", text)]
 
 
+def _one_pass(path: Path, has_video: bool, has_audio: bool, progress_file: Path | None, noise_db: float = -50, min_s: float = 1.5) -> dict:
+    """Everything in one decode: luma per frame, loudness, volume, silences. Progress (out_time) is written to progress_file."""
+    args = ["-i", str(path)]
+    if has_video:
+        args += ["-vf", "signalstats,metadata=print:key=lavfi.signalstats.YAVG"]
+    else:
+        args += ["-vn"]
+    if has_audio:
+        args += ["-af", f"ebur128=peak=true,volumedetect,silencedetect=noise={noise_db}dB:d={min_s}"]
+    else:
+        args += ["-an"]
+    if progress_file:
+        progress_file.parent.mkdir(parents=True, exist_ok=True)
+        args += ["-progress", str(progress_file)]
+    text = _ff(args + ["-f", "null", "-"])
+    luma = [float(m.group(1)) for m in re.finditer(r"YAVG=([\d.]+)", text)]
+    tail = text[text.rfind("Summary:"):] if "Summary:" in text else ""
+    def grab(label):
+        m = re.search(label + r":\s*(-?[\d.]+)", tail)
+        return float(m.group(1)) if m else None
+    mean = re.search(r"mean_volume:\s*(-?[\d.]+)", text); peak = re.search(r"max_volume:\s*(-?[\d.]+)", text)
+    starts = [float(m.group(1)) for m in re.finditer(r"silence_start:\s*(-?[\d.]+)", text)]
+    ends = [float(m.group(1)) for m in re.finditer(r"silence_end:\s*(-?[\d.]+)", text)]
+    return {
+        "luma": luma,
+        "loudness": {"integrated_lufs": grab("I"), "range_lu": grab("LRA"), "true_peak_dbtp": grab("Peak"), "mean_volume_db": float(mean.group(1)) if mean else None, "max_volume_db": float(peak.group(1)) if peak else None} if has_audio else None,
+        "silences": [{"start": round(s, 2), "end": round(e, 2)} for s, e in zip(starts, ends)] if has_audio else [],
+    }
+
+
 def _runs(flags: list[bool]) -> list[tuple[int, int]]:
     runs, start = [], None
     for i, f in enumerate(flags + [False]):
@@ -91,10 +122,16 @@ def check(item: Path, file: str, write: bool = False, version_label: str = "", d
         return res
     if not info.get("width"):
         res["kind"] = "audio"
-        res["loudness"] = _loudness(path); res["silences"] = _silences(path)
+        one = _one_pass(path, False, True, item / "work" / "check-progress.txt")
+        res["loudness"] = one["loudness"]; res["silences"] = one["silences"]
         return res
     res["kind"] = "video"
-    luma = _luma(path)
+    import time as _time
+    t0 = _time.time()
+    est = round(max(5.0, info["seconds"] * 0.2), 0)  # about 0.2 s of work per second of 1080p video on this machine
+    res["estimated_seconds"] = est
+    one = _one_pass(path, True, bool(info.get("has_audio")), item / "work" / "check-progress.txt")
+    luma = one["luma"]
     fps = info.get("fps") or 30
     edge = int(edge_seconds * fps)
     n = len(luma)
@@ -110,8 +147,9 @@ def check(item: Path, file: str, write: bool = False, version_label: str = "", d
     same = [i > 0 and abs(luma[i] - luma[i - 1]) < 0.001 for i in range(n)]
     res["frozen_runs"] = [{"from": a, "to": b, "seconds": round((b - a + 1) / fps, 2)} for a, b in _runs(same) if (b - a + 1) / fps >= 1.5][:30]
     if info.get("has_audio"):
-        res["loudness"] = _loudness(path)
-        res["silences"] = _silences(path)
+        res["loudness"] = one["loudness"]
+        res["silences"] = one["silences"]
+    res["took_seconds"] = round(_time.time() - t0, 1)
     if write:
         rep = item / "checks" / "report.md"
         rep.parent.mkdir(parents=True, exist_ok=True)

@@ -104,7 +104,7 @@ def _stem(item: Path, audio_dir: Path, outdir: Path, stem: str, entries: list[di
     return out
 
 
-def stems(item: Path, cfg: dict, module: str = "work/scene/cues.ts", name: str = "binance", version: int = 0, audio_dir: str = "work/audio") -> dict:
+def stems(item: Path, cfg: dict, module: str = "work/scene/cues.ts", name: str = "binance", version: int = 0, audio_dir: str = "work/audio", compare: str = "") -> dict:
     """Export the plan and mix the stems. Returns the files and how long each step took."""
     t0 = time.time()
     plan = export_plan(item, module)
@@ -130,8 +130,17 @@ def stems(item: Path, cfg: dict, module: str = "work/scene/cues.ts", name: str =
     if r.returncode != 0:
         raise StemsError(f"mix failed: {r.stderr[-400:]}")
     times["mix_s"] = round(time.time() - ts, 1)
+    res = {"stems": files, "mix": str(mix.relative_to(item)), "entries": len(plan["entries"]), "seconds": round(total / fps, 1), "times": times, "plan": "work/audio-plan.json", "flags": []}
+    if compare:
+        target = item / compare
+        if not target.is_file():
+            raise StemsError(f"no file to compare: {compare}")
+        a, b = loudness(target), loudness(mix)
+        res["compare"] = {"render": compare, "render_lufs": a["lufs"], "mix_lufs": b["lufs"], "gap_lu": round(abs((a["lufs"] or 0) - (b["lufs"] or 0)), 1)}
+        if res["compare"]["gap_lu"] > 1.0:
+            res["flags"].append(f"stems sum and render differ by {res['compare']['gap_lu']} LU: the audio plan and the composition disagree")
     times["total_s"] = round(time.time() - t0, 1)
-    return {"stems": files, "mix": str(mix.relative_to(item)), "entries": len(plan["entries"]), "seconds": round(total / fps, 1), "times": times, "plan": "work/audio-plan.json"}
+    return res
 
 
 def loudness(path: Path) -> dict:

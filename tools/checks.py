@@ -1,4 +1,5 @@
-"""Checks: advisory measurements of a render, a still or the audio stems. They report numbers; they never block.
+"""Checks: measurements of a render, a still or the audio stems. They report numbers; they never block. The only flag a
+measurement raises on its own is physics (a true peak above 0 dBTP); everything else is read against the plan (skills/check).
 
 check(file): one ffmpeg pass over the file (about 0.2 s per second of 1080p video; progress in work/check-progress.txt, out_time line):
   what the file is (length, size, dimensions, fps, codecs); for video a luma scan of every frame (dark dips,
@@ -131,6 +132,8 @@ def check(item: Path, file: str, write: bool = False, version_label: str = "", d
     est = round(max(5.0, info["seconds"] * 0.2), 0)  # about 0.2 s of work per second of 1080p video on this machine
     res["estimated_seconds"] = est
     one = _one_pass(path, True, bool(info.get("has_audio")), item / "work" / "check-progress.txt")
+    tp = (one.get("loudness") or {}).get("true_peak_dbtp")
+    res["flags"] = [f"true peak {tp} dBTP, above 0: clipping"] if tp is not None and tp > 0 else []
     luma = one["luma"]
     fps = info.get("fps") or 30
     edge = int(edge_seconds * fps)
@@ -163,7 +166,7 @@ def check(item: Path, file: str, write: bool = False, version_label: str = "", d
             L = res["loudness"]
             lines.append(f"- loudness: integrated {L['integrated_lufs']} LUFS, range {L['range_lu']} LU, true peak {L['true_peak_dbtp']} dBTP, mean {L['mean_volume_db']} dB, max {L['max_volume_db']} dB")
             lines.append(f"- silences over 1.5 s: {res['silences'] or 'none'}")
-        lines.append("- advisory: outliers the plan names as deliberate are on purpose, not fails")
+        lines.append(f"- flags: {res.get('flags') or 'none'}; the rest are notes, read against the plan")
         with rep.open("a", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
         res["report"] = str(rep.relative_to(item))
@@ -274,7 +277,7 @@ def audio_profile(item: Path, stems_dir: str, music_quiet_drop_lu: float = 8.0, 
             if voice:
                 lines.append(f"- music louder than {music_over_voice_lu} LU under speech at {res['music_loud_under_voice_count']} seconds" + (f": {[c['second'] for c in res['music_loud_under_voice'][:30]]}" if res['music_loud_under_voice_count'] else ""))
             lines.append(f"- sudden music rises (6 LU or more in one second): {[j['second'] for j in res['music_sudden_rises']] or 'none'}")
-        lines.append("- advisory: moments the plan names as deliberate are on purpose")
+        lines.append("- notes, not flags: read against the plan")
         with rep.open("a", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
         res["report"] = str(rep.relative_to(item))

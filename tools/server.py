@@ -301,27 +301,27 @@ def stitch(item: str, composition: str, name: str = "", version: int = 0, props:
 
 @mcp.tool()
 def check(item: str, file: str, write: bool = False, version_label: str = "", project: str = "closemind") -> str:
-    """Measure a render, an image or an audio file. Advisory: numbers, never a refusal. One ffmpeg pass, about 0.2 s per second of 1080p video (a 7-minute render takes about 90 s; say so before calling; progress is written to work/check-progress.txt). Video: length, size, dimensions, fps, codecs, a luma scan of every frame (isolated dark frames and dark runs away from the fades, frozen runs), loudness (LUFS, true peak, mean, max) and silences over 1.5 s. write=true appends a numbers block under version_label in checks/report.md. Outliers the plan names as deliberate are on purpose."""
+    """Measure a render, an image or an audio file: length and format, dark frames and dark runs away from the fades, frozen runs, loudness, true peak, silences. One ffmpeg pass, about 0.2 s per second of 1080p video; say so before a long file (progress in work/check-progress.txt). Numbers only; read them with the check skill. The one flag here is a true peak above 0 dBTP. write=true appends a block under version_label in checks/report.md."""
     return _local(project, item, checks.check, file=file, write=write, version_label=version_label)
 
 
 @mcp.tool()
 def motion(item: str, file: str, static_threshold: float = 1.2, max_static_seconds: float = 3.0, write: bool = False, version_label: str = "", project: str = "closemind") -> str:
-    """Measure how much the picture changes, second by second (one ffmpeg pass, about 0.2 s per second of video). Returns the per-second change (0 frozen, 255 total), the mean, and the stretches that stay below static_threshold for longer than max_static_seconds. Advisory: a deliberate hold is fine, a frozen clip or a text-only stretch is what this catches. write=true appends a motion block to checks/report.md."""
+    """Measure how much the picture changes, second by second (one ffmpeg pass, about 0.2 s per second of video): the per-second change (0 frozen, 255 total), the mean, and the stretches below static_threshold for longer than max_static_seconds. Both are parameters, not verdicts. Numbers only; read them with the check skill. write=true appends a block to checks/report.md."""
     return _local(project, item, checks.motion, file=file, static_threshold=static_threshold, max_static_seconds=max_static_seconds, write=write, version_label=version_label)
 
 
 @mcp.tool()
-def audio_profile(item: str, stems_dir: str, write: bool = False, version_label: str = "", project: str = "closemind") -> str:
-    """Profile the audio stems in work/stems/<name>.vN/ (from the stems tool): per-second loudness of each stem, the music's quiet points (where to cut or fade), the seconds where music sits less than 6 LU under the voice, sudden music rises, and a PNG chart in checks/. write=true appends a mix block to checks/report.md. Advisory."""
-    return _local(project, item, checks.audio_profile, stems_dir=stems_dir, write=write, version_label=version_label)
+def audio_profile(item: str, stems_dir: str, music_over_voice_lu: float = -6.0, write: bool = False, version_label: str = "", project: str = "closemind") -> str:
+    """Profile the audio stems in work/stems/<name>.vN/ (from the stems tool): per-second loudness of each stem, the music's quiet points, the speaking seconds where music comes within music_over_voice_lu of the voice, sudden music rises, and a PNG chart in checks/. Numbers only, no flags; read them against the plan with the check skill. write=true appends a block to checks/report.md."""
+    return _local(project, item, checks.audio_profile, stems_dir=stems_dir, music_over_voice_lu=music_over_voice_lu, write=write, version_label=version_label)
 
 
 @mcp.tool()
-def stems(item: str, module: str = "work/scene/cues.ts", name: str = "", version: int = 0, audio_dir: str = "work/audio", project: str = "closemind") -> str:
-    """Build the audio stems (voice, music, sfx, ambience) and their sum, mix.wav, under work/stems/<name>.vN/ in seconds, without rendering video. The scene's audio plan must live in a pure TypeScript module (no React, no remotion imports) exporting audioPlan(): every sound with its start frame, the part of the file that plays, and its gain, constant or one value per frame. The module is bundled with esbuild and run with node; ffmpeg does the mixing. The plan is also written to work/audio-plan.json. Then run audio_profile on the folder. The sum should match the render's own loudness within about 1 LU; a bigger gap means the plan and the composition disagree."""
+def stems(item: str, module: str = "work/scene/cues.ts", name: str = "", version: int = 0, audio_dir: str = "work/audio", compare: str = "", project: str = "closemind") -> str:
+    """Build the audio stems (voice, music, sfx, ambience) and their sum, mix.wav, under work/stems/<name>.vN/ in seconds, without rendering video. The scene's audio plan must live in a pure TypeScript module (no React, no remotion imports) exporting audioPlan(): every sound with its start frame, the part of the file that plays, and its gain, constant or one value per frame. Bundled with esbuild, run with node, mixed by ffmpeg; the plan is also written to work/audio-plan.json. compare="renders/<file>": measures the sum against that render; a gap over 1 LU is the one flag here, it means the plan and the composition disagree. Then run audio_profile on the folder."""
     cfg = config.section(_project(project), "render") if "render" in config.load(_project(project)) else {}
-    return _local(project, item, lambda folder, **kw: stems_mod.stems(folder, cfg, **kw), module=module, name=name or "scene", version=version, audio_dir=audio_dir)
+    return _local(project, item, lambda folder, **kw: stems_mod.stems(folder, cfg, **kw), module=module, name=name or "scene", version=version, audio_dir=audio_dir, compare=compare)
 
 
 @mcp.tool()
@@ -344,7 +344,7 @@ def trim(item: str, image: str, tolerance: int = 18, pad: int = 0, project: str 
 
 @mcp.tool()
 def variety_check(item: str, shots: str = "work/scene/shots.json", project: str = "closemind") -> str:
-    """Read a shot list as data (shots.json: beats with cue, device, asset, asset_seconds, use_from, use_seconds, text_blocks) and report device counts, consecutive repeats of a device, beats with more than two text blocks, and footage beats that ask for more seconds than the clip has. Advisory, run at plan time before any render."""
+    """Read a shot list as data (shots.json: beats with cue, device, asset, asset_seconds, use_from, use_seconds, text_blocks) and report device counts, consecutive repeats of a device, beats with more than two text blocks, and footage beats that ask for more seconds than the clip has. Run at plan time. Numbers only; read them with the check skill."""
     return _local(project, item, lambda folder, **kw: variety.variety_check(folder / kw["shots"]), shots=shots)
 
 

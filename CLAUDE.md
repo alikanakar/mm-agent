@@ -16,14 +16,17 @@ The prompt you are given outranks every file in this repo. When it contradicts a
 ```
 CLAUDE.md             this file
 WORKFLOW.md           stages, gates, item folder, plan template, log lines
-skills/               one folder per skill, four kinds: craft-*, register-*, format-*, platform-*
+skills/               one folder per skill, five kinds: craft-*, register-*, format-*, platform-*, check
 tools/server.py       the MCP server. The only file that defines tools. Implementation lives in the modules below.
 tools/eleven.py       tts, stt, music, sfx (ElevenLabs, paid)
 tools/replicate_api.py  replicate, face_crop (Replicate, paid)
 tools/stock.py        stock_search, stock_fetch (Wikimedia Commons, free)
 tools/images.py       working_copy, trim (free)
 tools/render.py       render, stitch (free, local)
-tools/checks.py       check, audio_profile (free, local)
+tools/checks.py       check, motion, audio_profile (free, local)
+tools/stems.py        stems, loudness (ffmpeg from the audio plan, no video; free, local)
+tools/variety.py      variety_check on a shot list (free)
+tools/config.py       loads tools/models.json and the brand override
 tools/research.py     source_check (free)
 tools/models.json     core config: providers, model ids, prices, limits, verified dates
 tools/remotion/       vendor library (remotion-ui): primitives, lib, hooks. Do not edit.
@@ -43,7 +46,7 @@ Default project: `projects/closemind/`.
 @WORKFLOW.md
 
 ## Skills
-- Four kinds. A craft is how to make one kind of material (speech, sound, image, video, research, story, compose, edit, render, 3d). A register is a look and a tone, with its visual kit and its sound style. A format is an end product. A platform is a channel's limits.
+- Five kinds. A craft is how to make one kind of material (speech, sound, image, video, research, story, compose, edit, render, 3d). A register is a look and a tone, with its visual kit and its sound style. A format is an end product. A platform is a channel's limits. `check` is how to read the measuring tools: two physical flags, everything else a note read against the plan and told to the human.
 - A skill holds methods, pitfalls and costs. It never holds the taste of one piece. Taste goes to `brand/taste.md` when it is the brand's, or into the plan when it is for one item.
 - Everything in a skill is a default. The idea or the human can override it. Platform numbers (length, loudness) are advice, not rules.
 - The plan may propose a register or a format that does not exist yet when the idea needs it.

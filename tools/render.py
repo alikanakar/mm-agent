@@ -4,8 +4,7 @@ render(): runs Remotion on the item's scene and writes the next renders/<name>.v
   frames="a-b"  writes a segment under work/segments/<name>.vN/ instead (same composition, same frames, so it is pixel-identical
                 to those frames of a full render); stitch() joins segments into the version.
   scale=0.5     writes a half-size proxy under work/proxy/ for a quick look; never into renders/.
-  stems=True    renders the audio stems (voice, music, sfx, ambience) as wav files under work/stems/<name>.vN/, by passing
-                {"stem": "<name>"} as input props; the composition must render only that layer's audio when the prop is set.
+  Audio stems are not rendered here: that took as long as the picture. See stems.py.
   Browser console lines containing "[cue-miss]" (from the shared timeline helper) are collected into the result.
 stitch(): concatenates the segments of a version in frame order with stream copy, renders the audio once as wav, muxes, and
   writes renders/<name>.vN.mp4 plus a manifest naming the ranges the version came from.
@@ -76,7 +75,7 @@ def probe(path: Path) -> dict:
             "video_codec": v.get("codec_name"), "audio_codec": a.get("codec_name")}
 
 
-def render(item: Path, cfg: dict, composition: str, name: str = "", version: int = 0, frames: str = "", scale: float = 1.0, stems: bool = False, props: dict | None = None, gl: str = "", entry: str = "") -> dict:
+def render(item: Path, cfg: dict, composition: str, name: str = "", version: int = 0, frames: str = "", scale: float = 1.0, props: dict | None = None, gl: str = "", entry: str = "") -> dict:
     entry_path = (item / entry) if entry else _entry(item)
     if not entry_path.is_file():
         raise RenderError(f"no scene entry at {entry_path}")
@@ -97,17 +96,6 @@ def render(item: Path, cfg: dict, composition: str, name: str = "", version: int
         out.parent.mkdir(parents=True, exist_ok=True)
         text = _run(base + common + ["--frames", frames, str(out)] + (["--props", json.dumps(props)] if props else []), logs / f"{name}.v{v}.{a}-{b}.{ts}.log")
         return {"segment": str(out.relative_to(item)), "version": v, "frames": frames, **probe(out), "cue_misses": _cue_misses(text), "log": str((logs / f"{name}.v{v}.{a}-{b}.{ts}.log").relative_to(item))}
-    if stems:
-        v = version or (max(versions(item, name)) if versions(item, name) else 1)
-        outdir = item / "work" / "stems" / f"{name}.v{v}"
-        outdir.mkdir(parents=True, exist_ok=True)
-        files = {}
-        for stem in cfg.get("stems", ["voice", "music", "sfx", "ambience"]):
-            out = outdir / f"{stem}.wav"
-            p = dict(props or {}); p["stem"] = stem
-            _run(base + ["--public-dir", str(public), "--codec", "wav", "--props", json.dumps(p), str(out)], logs / f"{name}.v{v}.stem-{stem}.{ts}.log")
-            files[stem] = str(out.relative_to(item))
-        return {"stems": files, "version": v}
     if scale and scale != 1.0:
         v = version or next_version(item, name)
         out = item / "work" / "proxy" / f"{name}.v{v}.x{scale}.mp4"

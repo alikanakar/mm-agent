@@ -228,7 +228,11 @@ def audio_profile(item: Path, stems_dir: str, music_quiet_drop_lu: float = 8.0, 
         res["music_median_lufs"] = med
         res["music_quiet_seconds"] = sorted(set(quiet))[:200]
         if voice:
-            clashes = [{"second": i, "music": music[i], "voice": voice[i], "music_minus_voice_lu": round(music[i] - voice[i], 1)} for i in range(n) if voice[i] > -40 and music[i] - voice[i] > music_over_voice_lu]
+            # a speaking second: within 8 LU of the voice's own median, so pauses between sentences do not count as clashes
+            vaud = sorted(v for v in voice if v > -60)
+            vmed = vaud[len(vaud) // 2] if vaud else -120
+            res["voice_median_lufs"] = vmed
+            clashes = [{"second": i, "music": music[i], "voice": voice[i], "music_minus_voice_lu": round(music[i] - voice[i], 1)} for i in range(n) if voice[i] > vmed - 8 and music[i] - voice[i] > music_over_voice_lu]
             res["music_loud_under_voice"] = clashes[:100]
             res["music_loud_under_voice_count"] = len(clashes)
         jumps = [{"second": i, "rise_lu": round(music[i] - music[i - 1], 1)} for i in range(1, n) if music[i] > -60 and music[i - 1] > -60 and music[i] - music[i - 1] >= 6]

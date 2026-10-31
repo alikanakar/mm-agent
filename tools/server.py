@@ -26,6 +26,7 @@ import images
 import render as render_mod
 import replicate_api
 import research
+import stems as stems_mod
 import stock
 import variety
 
@@ -280,15 +281,15 @@ def _local(project: str, item: str, fn, **kw) -> str:
     try:
         folder = _item_folder(item, project)
         return json.dumps(fn(folder, **kw), ensure_ascii=False)
-    except (ValueError, KeyError, OSError, render_mod.RenderError, checks.CheckError, images.ImageError) as e:
+    except (ValueError, KeyError, OSError, render_mod.RenderError, checks.CheckError, images.ImageError, stems_mod.StemsError) as e:
         return f"error: {e}"
 
 
 @mcp.tool()
-def render(item: str, composition: str, name: str = "", version: int = 0, frames: str = "", scale: float = 1.0, stems: bool = False, props: dict | None = None, gl: str = "", entry: str = "", project: str = "closemind") -> str:
-    """Render the item's scene (work/scene/index.tsx) with Remotion. Default: the next renders/<name>.vN.mp4 (name defaults to the composition id); an existing version is never overwritten. frames="a-b": render only that range as a segment under work/segments/<name>.vN/ (pixel-identical to those frames of a full render); join segments with stitch. scale=0.5: a half-size proxy under work/proxy/ for a quick look. stems=true: render the audio stems (voice, music, sfx, ambience) as wav files under work/stems/<name>.vN/ by passing {"stem": name} as props; the composition must honour the stem prop. Browser console lines tagged [cue-miss] are returned. gl="angle" for scenes with Three.js. entry: another scene entry under the item (default work/scene/index.tsx). No cost; takes minutes."""
+def render(item: str, composition: str, name: str = "", version: int = 0, frames: str = "", scale: float = 1.0, props: dict | None = None, gl: str = "", entry: str = "", project: str = "closemind") -> str:
+    """Render the item's scene (work/scene/index.tsx) with Remotion. Default: the next renders/<name>.vN.mp4 (name defaults to the composition id); an existing version is never overwritten. frames="a-b": render only that range as a segment under work/segments/<name>.vN/ (pixel-identical to those frames of a full render); join segments with stitch. scale=0.5: a half-size proxy under work/proxy/ for a quick look. Audio stems are not rendered here (too slow); use the stems tool. Browser console lines tagged [cue-miss] are returned. gl="angle" for scenes with Three.js. entry: another scene entry under the item (default work/scene/index.tsx). No cost; takes minutes."""
     cfg = config.section(_project(project), "render") if "render" in config.load(_project(project)) else {}
-    return _local(project, item, lambda folder, **kw: render_mod.render(folder, cfg, **kw), composition=composition, name=name, version=version, frames=frames, scale=scale, stems=stems, props=props, gl=gl, entry=entry)
+    return _local(project, item, lambda folder, **kw: render_mod.render(folder, cfg, **kw), composition=composition, name=name, version=version, frames=frames, scale=scale, props=props, gl=gl, entry=entry)
 
 
 @mcp.tool()
@@ -312,8 +313,21 @@ def motion(item: str, file: str, static_threshold: float = 1.2, max_static_secon
 
 @mcp.tool()
 def audio_profile(item: str, stems_dir: str, write: bool = False, version_label: str = "", project: str = "closemind") -> str:
-    """Profile the audio stems in work/stems/<name>.vN/ (from render stems=true): per-second loudness of each stem, the music's quiet points (where to cut or fade), the seconds where music sits less than 6 LU under the voice, sudden music rises, and a PNG chart in checks/. write=true appends a mix block to checks/report.md. Advisory."""
+    """Profile the audio stems in work/stems/<name>.vN/ (from the stems tool): per-second loudness of each stem, the music's quiet points (where to cut or fade), the seconds where music sits less than 6 LU under the voice, sudden music rises, and a PNG chart in checks/. write=true appends a mix block to checks/report.md. Advisory."""
     return _local(project, item, checks.audio_profile, stems_dir=stems_dir, write=write, version_label=version_label)
+
+
+@mcp.tool()
+def stems(item: str, module: str = "work/scene/cues.ts", name: str = "", version: int = 0, audio_dir: str = "work/audio", project: str = "closemind") -> str:
+    """Build the audio stems (voice, music, sfx, ambience) and their sum, mix.wav, under work/stems/<name>.vN/ in seconds, without rendering video. The scene's audio plan must live in a pure TypeScript module (no React, no remotion imports) exporting audioPlan(): every sound with its start frame, the part of the file that plays, and its gain, constant or one value per frame. The module is bundled with esbuild and run with node; ffmpeg does the mixing. The plan is also written to work/audio-plan.json. Then run audio_profile on the folder. The sum should match the render's own loudness within about 1 LU; a bigger gap means the plan and the composition disagree."""
+    cfg = config.section(_project(project), "render") if "render" in config.load(_project(project)) else {}
+    return _local(project, item, lambda folder, **kw: stems_mod.stems(folder, cfg, **kw), module=module, name=name or "scene", version=version, audio_dir=audio_dir)
+
+
+@mcp.tool()
+def loudness(item: str, file: str, project: str = "closemind") -> str:
+    """Integrated loudness (LUFS) and true peak (dBTP) of one audio or video file under the item. For comparing a stems mix with a render."""
+    return _local(project, item, lambda folder, **kw: stems_mod.loudness(folder / kw["file"]), file=file)
 
 
 @mcp.tool()

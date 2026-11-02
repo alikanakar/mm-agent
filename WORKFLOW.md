@@ -73,10 +73,13 @@ archetype:
 thread:
 idea:
 series:
+voice:
 budget_usd: 2.0
 samples_budget_usd: 0.15
 ---
 ```
+
+`voice` is the narrator the human approved at Gate 1, as a key of the brand's `tts.voices` or a voice id; the speech tool reads it when a call names none, so a later session cannot fall back to the brand default by accident. A key in the latest `plan.vN.md` wins over `plan.md`.
 
 The headings follow the Plan stage above, in that order. Sections that do not apply (Research, Characters) are left with "none".
 

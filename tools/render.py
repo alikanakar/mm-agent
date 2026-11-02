@@ -127,7 +127,7 @@ def _node_probe(bundle: Path, composition: str, gl: str, props: dict | None) -> 
     raise RenderError(f"could not read the composition: {r.stderr[-600:]}")
 
 
-def _windows(item: Path, scene_dir: Path, bundle: Path, composition: str, gl: str, props: dict | None, n: int) -> tuple[list[tuple[int, int, str]], int, int, dict | None, str]:
+def _windows(item: Path, scene_dir: Path, bundle: Path, composition: str, gl: str, props: dict | None, n: int, min_beat_s: float = 1.0) -> tuple[list[tuple[int, int, str]], int, int, dict | None, str, dict[str, str]]:
     """Beat windows from the plan module when it has them; otherwise even parts. Returns (windows, total, fps, plan, module_rel)."""
     module = scene_dir / "cues.ts"
     plan = None
@@ -150,7 +150,19 @@ def _windows(item: Path, scene_dir: Path, bundle: Path, composition: str, gl: st
         b2 = (total - 1) if i == len(wins) - 1 else max(a2, wins[i + 1][0] - 1)
         fixed.append((a2, b2, wid))
     fixed = [w for w in fixed if w[1] >= w[0]]
-    return fixed, total, fps, plan, module_rel
+    # a window shorter than min_beat_s joins the window before it: a segment of a few frames costs a cold page and is
+    # where a half-loaded picture shows; the beat keeps its name in the shot table, it only shares a segment
+    min_frames = int(round(float(min_beat_s) * fps))
+    merged: list[tuple[int, int, str]] = []
+    aliases: dict[str, str] = {}  # a merged beat's name still works when the human names it
+    for a, b, wid in fixed:
+        if merged and b - a + 1 < min_frames:
+            pa, pb, pid = merged[-1]
+            merged[-1] = (pa, b, pid)
+            aliases[wid] = pid
+        else:
+            merged.append((a, b, wid))
+    return merged, total, fps, plan, module_rel, aliases
 
 
 def _seg_name(a: int, b: int) -> str:
@@ -183,7 +195,7 @@ def render(item: Path, cfg: dict, composition: str, name: str = "", version: int
 
     # 2. windows
     t = time.time()
-    wins, total, fps, plan, module_rel = _windows(item, scene_dir, bundle, composition, gl, props, n)
+    wins, total, fps, plan, module_rel, aliases = _windows(item, scene_dir, bundle, composition, gl, props, n, float(cfg.get("min_beat_s", 1.0)))
     timings["plan_s"] = round(time.time() - t, 1)
     by_id = {wid: (a, b) for a, b, wid in wins}
 
@@ -194,7 +206,7 @@ def render(item: Path, cfg: dict, composition: str, name: str = "", version: int
     origin: dict[str, str] = {}
     to_render = set(range(len(wins)))
     if beats:
-        names = [s.strip() for s in beats.split(",") if s.strip()]
+        names = [aliases.get(s.strip(), s.strip()) for s in beats.split(",") if s.strip()]
         unknown = [x for x in names if x not in by_id]
         if unknown:
             raise RenderError(f"unknown beats {unknown}; known: {[w[2] for w in wins]}")

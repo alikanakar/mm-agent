@@ -15,7 +15,8 @@ The render tool does the mechanics. This skill is the handful of habits that mak
 - **Every frame from its frame number alone.** No component may remember the last frame. State carried across frames draws differently when a segment starts in the middle.
 - **Sound lives in the plan file only.** The composition's own audio tags are not what is heard. A sound that is not in the plan is missing.
 - **Quality-based encoding, never a fixed bitrate**, so a cut between segments does not show.
-- **Beat windows come from the shot table's cue words.** A beat is what the human can name; keep the shot table current and the tool can speak in beats.
+- **Beat windows come from the shot table's cue words.** A beat is what the human can name; keep the shot table current and the tool can speak in beats. A beat shorter than about a second shares a segment with the beat before it; its name still works.
+- **Pictures go through the renderer's own image and video components**, which wait for the file before a frame is captured. A plain browser tag can be captured half-loaded, and a segment that starts on that frame will show it.
 
 ## Re-rendering after a fix
 - Name the beats the fix touches. The tool renders them and the beat after each, which carries the fade, and takes the rest from the version before.

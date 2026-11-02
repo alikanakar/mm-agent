@@ -22,6 +22,7 @@ from mcp.server.mcpserver import MCPServer
 import checks
 import config
 import eleven
+import plan as plan_mod
 import images
 import render as render_mod
 import replicate_api
@@ -54,16 +55,7 @@ def _items(project: Path) -> list[Path]:
     return sorted(d for d in out.iterdir() if d.is_dir() and re.match(r"^\d{4}-", d.name)) if out.is_dir() else []
 
 
-def _frontmatter(plan: Path) -> dict:
-    text = plan.read_text(encoding="utf-8") if plan.is_file() else ""
-    m = re.match(r"^---\n(.*?)\n---", text, re.S)
-    fm: dict[str, str] = {}
-    if m:
-        for line in m.group(1).splitlines():
-            if ":" in line and not line.startswith(" "):
-                k, v = line.split(":", 1)
-                fm[k.strip()] = v.split("#", 1)[0].strip()
-    return fm
+_frontmatter = plan_mod.frontmatter
 
 
 def _gate_lines(log: Path) -> list[dict]:
@@ -213,7 +205,8 @@ def _paid(project: str, item: str, fn, **kw) -> str:
 
 @mcp.tool()
 def tts(item: str, name: str, text: str, previous_text: str = "", next_text: str = "", voice: str = "", speed: float = 0, estimate_only: bool = False, project: str = "closemind") -> str:
-    """Voice one scene with ElevenLabs (model and voice from brand/models.json; voice: a key of tts.voices there, e.g. a counterpart, or empty for the narrator; speed 0.7..1.2, 0 for the brand default). Writes work/audio/<name>.mp3 and <name>.words.json (word start/end seconds) and a receipt. One call per scene, text under max_chars_per_call; pass the neighbouring scenes' text as previous_text/next_text for continuity. Expression: put an audio tag in square brackets, lowercase English, before a sentence, e.g. "[excited] Meet closemind." Tags are not spoken and not billed as speech. Same text again returns the cached file for free. estimate_only=true returns the cost without calling. Refuses when the estimate is over the per-call limit or the plan's remaining budget_usd."""
+    """Voice one scene with ElevenLabs (model from brand/models.json; voice: a key of tts.voices there or a voice id; empty takes the item's plan header `voice:` when it has one, else the brand narrator; speed 0.7..1.2, 0 for the brand default). Writes work/audio/<name>.mp3 and <name>.words.json (word start/end seconds) and a receipt. One call per scene, text under max_chars_per_call; pass the neighbouring scenes' text as previous_text/next_text for continuity. Expression: put an audio tag in square brackets, lowercase English, before a sentence, e.g. "[excited] Meet closemind." Tags are not spoken and not billed as speech. Same text again returns the cached file for free. estimate_only=true returns the cost without calling. Refuses when the estimate is over the per-call limit or the plan's remaining budget_usd."""
+    voice = voice or plan_mod.setting(_item_folder(item, project), "voice")
     return _paid(project, item, eleven.tts, name=name, text=text, previous_text=previous_text, next_text=next_text, voice=voice, speed=speed, estimate_only=estimate_only)
 
 

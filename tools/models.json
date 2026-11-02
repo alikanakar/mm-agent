@@ -90,6 +90,7 @@
     ],
     "crf": 18,
     "margin_beats": 1,
-    "max_processes": 4
+    "max_processes": 4,
+    "min_beat_s": 1.0
   }
 }

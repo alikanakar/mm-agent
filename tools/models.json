@@ -2,28 +2,69 @@
   "_about": "Core model config. Providers, model ids, prices, limits and a verified date per model. The brand file overrides any key.",
   "elevenlabs": {
     "api_key_env": "ELEVENLABS_API_KEY",
-    "limits": { "max_usd_per_call": 0.5 },
+    "limits": {
+      "max_usd_per_call": 0.5
+    },
     "tts": {
       "model_id": "eleven_v4_turbo",
       "verified": "2026-10-28",
       "language_code": "en",
       "output_format": "mp3_44100_128",
-      "voice_settings": { "stability": 0.5, "similarity_boost": 0.75, "style": 0, "speed": 1, "use_speaker_boost": true },
+      "voice_settings": {
+        "stability": 0.5,
+        "similarity_boost": 0.75,
+        "style": 0,
+        "speed": 1,
+        "use_speaker_boost": true
+      },
       "max_chars_per_call": 1500,
       "usd_per_1k_chars": 0.04,
       "notes": "speed has no effect on v4 turbo; delivery is steered by bracketed lowercase tags before a sentence"
     },
-    "stt": { "model_id": "scribe_v2", "verified": "2026-10-28", "usd_per_hour": 0.22 },
-    "music": { "model_id": "music_v2_5", "verified": "2026-10-29", "output_format": "mp3_44100_128", "max_length_ms": 200000, "usd_per_minute": 0.15 },
-    "sfx": { "model_id": "eleven_text_to_sound_v2", "verified": "2026-10-28", "output_format": "mp3_44100_128", "max_seconds": 10, "usd_per_minute": 0.12 }
+    "stt": {
+      "model_id": "scribe_v2",
+      "verified": "2026-10-28",
+      "usd_per_hour": 0.22
+    },
+    "music": {
+      "model_id": "music_v2_5",
+      "verified": "2026-10-29",
+      "output_format": "mp3_44100_128",
+      "max_length_ms": 200000,
+      "usd_per_minute": 0.15
+    },
+    "sfx": {
+      "model_id": "eleven_text_to_sound_v2",
+      "verified": "2026-10-28",
+      "output_format": "mp3_44100_128",
+      "max_seconds": 10,
+      "usd_per_minute": 0.12
+    }
   },
   "replicate": {
     "api_key_env": "REPLICATE_API_TOKEN",
-    "limits": { "max_usd_per_call": 0.5 },
+    "limits": {
+      "max_usd_per_call": 0.5
+    },
     "models": {
-      "google/nano-banana-2": { "usd_per_run": 0.1, "official": true, "verified": "2026-10-28", "note": "image generation; 2K; up to 14 reference images; adds paper margins when the prompt mentions panels or paper, trim after" },
-      "chigozienri/mediapipe-face": { "usd_per_run": 0.00022, "official": false, "verified": "2026-10-28", "note": "face mask for cropping references; finds no cartoon faces" },
-      "851-labs/background-remover": { "usd_per_run": 0.002, "official": false, "verified": null, "note": "returned no visible result on 2026-10-29; test on one sample before relying on it" }
+      "google/nano-banana-2": {
+        "usd_per_run": 0.1,
+        "official": true,
+        "verified": "2026-10-28",
+        "note": "image generation; 2K; up to 14 reference images; adds paper margins when the prompt mentions panels or paper, trim after"
+      },
+      "chigozienri/mediapipe-face": {
+        "usd_per_run": 0.00022,
+        "official": false,
+        "verified": "2026-10-28",
+        "note": "face mask for cropping references; finds no cartoon faces"
+      },
+      "851-labs/background-remover": {
+        "usd_per_run": 0.002,
+        "official": false,
+        "verified": null,
+        "note": "returned no visible result on 2026-10-29; test on one sample before relying on it"
+      }
     }
   },
   "commons": {
@@ -41,7 +82,14 @@
     "fps_default": 30,
     "codec": "h264",
     "image_format": "jpeg",
-    "proxy_scale": 0.5,
-    "stems": ["voice", "music", "sfx", "ambience"]
+    "stems": [
+      "voice",
+      "music",
+      "sfx",
+      "ambience"
+    ],
+    "crf": 18,
+    "margin_beats": 1,
+    "max_processes": 4
   }
 }

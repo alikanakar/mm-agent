@@ -286,15 +286,15 @@ def _local(project: str, item: str, fn, **kw) -> str:
 
 
 @mcp.tool()
-def render(item: str, composition: str, name: str = "", version: int = 0, frames: str = "", scale: float = 1.0, props: dict | None = None, gl: str = "", entry: str = "", project: str = "closemind") -> str:
-    """Render the item's scene (work/scene/index.tsx) with Remotion. Default: the next renders/<name>.vN.mp4 (name defaults to the composition id); an existing version is never overwritten. frames="a-b": render only that range as a segment under work/segments/<name>.vN/ (pixel-identical to those frames of a full render); join segments with stitch. scale=0.5: a half-size proxy under work/proxy/ for a quick look. Audio stems are not rendered here (too slow); use the stems tool. Browser console lines tagged [cue-miss] are returned. gl="angle" for scenes with Three.js. entry: another scene entry under the item (default work/scene/index.tsx). No cost; takes minutes."""
+def render(item: str, composition: str, name: str = "", version: int = 0, beats: str = "", reuse_from: int = 0, parallel: int = 0, props: dict | None = None, gl: str = "", entry: str = "", project: str = "closemind") -> str:
+    """Render the scene at full size as the next renders/<name>.vN.mp4; a version is never overwritten. The piece is split at the beat windows the scene's plan module (cues.ts) exports and rendered by several processes at once, as many as the machine can carry (reported in the result); one segment per beat under work/segments/<name>.vN/, the soundtrack built once from the plan by ffmpeg meanwhile, then joined and muxed. beats="a,b" renders only those beats (and the beat after each, which carries the fade) and takes every other segment from reuse_from=<version>; the result warns when files changed in a way that makes reuse unsafe, it does not refuse. parallel=N overrides the process count. gl="angle" for Three.js. entry: another scene entry under the item. The result carries timings, cue misses, warnings and the manifest path. No proxy: a smaller file is not faster to render; make one with ffmpeg if someone needs it. No cost."""
     cfg = config.section(_project(project), "render") if "render" in config.load(_project(project)) else {}
-    return _local(project, item, lambda folder, **kw: render_mod.render(folder, cfg, **kw), composition=composition, name=name, version=version, frames=frames, scale=scale, props=props, gl=gl, entry=entry)
+    return _local(project, item, lambda folder, **kw: render_mod.render(folder, cfg, **kw), composition=composition, name=name, version=version, beats=beats, reuse_from=reuse_from, parallel=parallel, props=props, gl=gl, entry=entry)
 
 
 @mcp.tool()
 def stitch(item: str, composition: str, name: str = "", version: int = 0, props: dict | None = None, project: str = "closemind") -> str:
-    """Join the segments of work/segments/<name>.vN/ (contiguous frame ranges) into renders/<name>.vN.mp4 with stream copy, render the audio once as wav and mux it, and write a manifest naming the ranges the version came from. Use after rendering only the frames that changed."""
+    """Recovery: join the segments already in work/segments/<name>.vN/ by their manifest, with the sound mix from work/stems if present, into renders/<name>.vN.mp4. render does this itself; use stitch when a render was interrupted after its segments were written."""
     cfg = config.section(_project(project), "render") if "render" in config.load(_project(project)) else {}
     return _local(project, item, lambda folder, **kw: render_mod.stitch(folder, cfg, **kw), composition=composition, name=name, version=version, props=props)
 

@@ -30,10 +30,10 @@ One item at a time. Stages in order. The two gates are stops: you wait for the h
    - Archive files through `stock_fetch`; it writes a frame-width working copy beside any original that is wider, and the scene uses the copy. Generated stills: look at them, then `trim` if they carry borders.
    - Build the scene in `work/scene/` with the shared library (`tools/remotion/mm/`) when the plan's register has a kit, or from scratch. Forking a kit into the item is allowed. Items import shared code; they never paste it.
    - Render stills of key moments and look at them before the first full render.
-   - Render with the `render` tool, always as the next `vN`. For an iteration: a visual change inside one scene re-renders that scene's frames and `stitch` joins them; a timing change re-renders from that cut to the end; a change to a shared file re-renders everything. A half-size proxy is fine for a quick look.
+   - Render with the `render` tool, always as the next `vN`, full size. The tool splits the piece at the beats, draws them in parallel, builds the sound once from the plan and joins the result. For a fix: name the beats it touches (`beats=`, `reuse_from=`); the rest is taken from the version before. A timing change or a shared file change means render everything; the tool warns, the agent decides. No proxy: a smaller picture is not faster. Say what was rendered and what was reused.
    - Diagnose a visual problem from `check` on a frame range, never from one grabbed frame.
 
-5. **Check.** Run `check` on the render and `audio_profile` on the stems. Both are advisory: they report numbers, they never block. Write `checks/report.md`, one section per version: the file's numbers (length, size, dimensions), dark or frozen frames, loudness and silence, unmatched cue words, the sources' fetch status, every acceptance criterion as pass, fail or deliberate, and a **Mix** section: the loudness chart, the deliberate list, and three short lines on what the voice, the music and the effects do and where they clash. Fix what is a real fail, then re-check.
+5. **Check.** Run `check` and `motion` on the render and `audio_profile` on the stems the render built. They report numbers; two physical flags, everything else a note read against the plan (the `check` skill). Write `checks/report.md`, one section per version: the file's numbers (length, size, dimensions), dark or frozen frames, loudness and silence, unmatched cue words, the sources' fetch status, every acceptance criterion as pass, fail or deliberate, and a **Mix** section: the loudness chart, the deliberate list, and three short lines on what the voice, the music and the effects do and where they clash. Fix what is a real fail, then re-check.
 
 6. **Gate 2.** Show the render and the report, ask for approval, wait. Record with `record_gate`. If rejected, fix, re-check, ask again. Every iteration the human sees is a new version: `renders/<name>.vN.<ext>`, `plan.vN.md` when the plan moves (with its own `budget_usd` when the budget moves), the report appended per version. The human can ask for the stems at any time. Write `work/notes.md`: what was learned, and anything you propose for the shared library (it moves only when the human says so). On approval, copy the approved `vN` to `renders/<name>.<ext>`; that unsuffixed file is the only one Publish hands over.
 
@@ -51,8 +51,8 @@ log.md         gate lines, appended by record_gate only
 copy/          the words, one file per platform
 work/          scene/ Remotion source; public/ links to brand assets, audio, images, stock, frames;
                audio/ speech, music, sfx and their words files; images/ generated and working copies;
-               stock/ archive files with sidecars and sources.md; segments/ range renders per version;
-               stems/ separate audio tracks when rendered; receipts.jsonl every paid call; notes.md
+               stock/ archive files with sidecars and sources.md; segments/ one file per beat per version, with a manifest;
+               stems/ the soundtrack per version, built from the plan: voice, music, sfx, ambience, mix; receipts.jsonl every paid call; notes.md
 checks/        report.md, one section per version; the loudness chart per version
 renders/       every version shown to the human as <name>.vN.<ext>; the approved one copied to <name>.<ext>
 results/       what the human drops in after posting

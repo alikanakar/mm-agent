@@ -1,22 +1,32 @@
-"""Render tool: versions, frame ranges, proxies, stems, stitching.
+"""Render tool: full size, in parallel, by beats, always the next version.
 
-render(): runs Remotion on the item's scene and writes the next renders/<name>.vN.mp4. It refuses to overwrite a version.
-  frames="a-b"  writes a segment under work/segments/<name>.vN/ instead (same composition, same frames, so it is pixel-identical
-                to those frames of a full render); stitch() joins segments into the version.
-  scale=0.5     writes a half-size proxy under work/proxy/ for a quick look; never into renders/.
-  Audio stems are not rendered here: that took as long as the picture. See stems.py.
-  Browser console lines containing "[cue-miss]" (from the shared timeline helper) are collected into the result.
-stitch(): concatenates the segments of a version in frame order with stream copy, renders the audio once as wav, muxes, and
-  writes renders/<name>.vN.mp4 plus a manifest naming the ranges the version came from.
-No money is spent here. ffmpeg, ffprobe and npx must be on PATH.
+render(): bundles the scene once, reads the beat windows from the scene's plan module (cues.ts, the same module the stems
+  tool reads), splits the piece at beat boundaries into as many processes as the machine can carry (tools/machine.py),
+  renders one segment file per beat, builds the soundtrack once from the plan with ffmpeg (stems.py) while the picture
+  renders, joins the segments with a stream copy, lays the mix under, and writes renders/<name>.vN.mp4. Never overwrites.
+  beats="a,b"       render only those beats (plus the beat after each, which carries its fade), and take every other
+                    segment from reuse_from's folder. The tool warns when files changed in a way that makes reuse unsafe;
+                    it does not refuse.
+  parallel=N        processes; 0 means what the machine probe says.
+  A manifest per version records the machine, the segments and where each came from, the file hashes, timings, warnings.
+stitch(): joins whatever segments are in a version's folder, with the mix if one exists. For recovery.
+Audio stems are not rendered through Remotion; that took as long as the picture. No money is spent here.
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import re
+import shutil
 import subprocess
+import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
+
+import machine
+import stems as stems_mod
 
 
 class RenderError(Exception):
@@ -24,16 +34,21 @@ class RenderError(Exception):
 
 
 ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "tools" / "remotion" / "render-ranges.mjs"
 
 
 def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _entry(item: Path) -> Path:
-    e = item / "work" / "scene" / "index.tsx"
+def _slug(s: str) -> str:
+    return re.sub(r"[^a-z0-9-]+", "-", s.lower()).strip("-")
+
+
+def _entry(item: Path, entry: str) -> Path:
+    e = (item / entry) if entry else item / "work" / "scene" / "index.tsx"
     if not e.is_file():
-        raise RenderError(f"no scene entry at {e.relative_to(ROOT)}")
+        raise RenderError(f"no scene entry at {e}")
     return e
 
 
@@ -42,7 +57,8 @@ def versions(item: Path, name: str) -> list[int]:
 
 
 def next_version(item: Path, name: str) -> int:
-    return (max(versions(item, name)) + 1) if versions(item, name) else 1
+    vs = versions(item, name)
+    return (max(vs) + 1) if vs else 1
 
 
 def _run(cmd: list[str], log: Path, cwd: Path = ROOT) -> str:
@@ -52,16 +68,12 @@ def _run(cmd: list[str], log: Path, cwd: Path = ROOT) -> str:
     text = log.read_text(encoding="utf-8", errors="replace")
     if proc.returncode != 0:
         tail = "\n".join(text.strip().splitlines()[-12:])
-        raise RenderError(f"{cmd[1] if len(cmd) > 1 else cmd[0]} failed ({proc.returncode}); log {log.relative_to(ROOT)}\n{tail}")
+        raise RenderError(f"{' '.join(cmd[:3])} failed ({proc.returncode}); log {log}\n{tail}")
     return text
 
 
-def _cue_misses(log_text: str) -> list[str]:
-    return sorted({m.group(1).strip() for m in re.finditer(r"\[cue-miss\]([^\n\r]*)", log_text)})
-
-
 def probe(path: Path) -> dict:
-    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration,size:stream=codec_type,codec_name,width,height,r_frame_rate",
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration,size:stream=codec_type,codec_name,width,height,r_frame_rate,nb_frames",
                           "-of", "json", str(path)], capture_output=True, text=True)
     if out.returncode != 0:
         raise RenderError(f"ffprobe failed on {path}")
@@ -72,74 +84,274 @@ def probe(path: Path) -> dict:
     num, den = (fps.split("/") + ["1"])[:2]
     return {"seconds": round(float(d.get("format", {}).get("duration") or 0), 3), "bytes": int(d.get("format", {}).get("size") or 0),
             "width": v.get("width"), "height": v.get("height"), "fps": round(float(num) / float(den or 1), 3) if v else None,
-            "video_codec": v.get("codec_name"), "audio_codec": a.get("codec_name")}
+            "frames": int(v["nb_frames"]) if v.get("nb_frames") else None, "video_codec": v.get("codec_name"), "audio_codec": a.get("codec_name")}
 
 
-def render(item: Path, cfg: dict, composition: str, name: str = "", version: int = 0, frames: str = "", scale: float = 1.0, props: dict | None = None, gl: str = "", entry: str = "") -> dict:
-    entry_path = (item / entry) if entry else _entry(item)
-    if not entry_path.is_file():
-        raise RenderError(f"no scene entry at {entry_path}")
-    name = re.sub(r"[^a-z0-9-]+", "-", (name or composition).lower()).strip("-")
-    public = item / "work" / "public"
-    base = ["npx", "remotion", "render", str(entry_path), composition] + (["--gl", gl] if gl else [])
-    common = ["--public-dir", str(public), "--codec", cfg.get("codec", "h264"), "--image-format", cfg.get("image_format", "jpeg")]
-    logs = item / "work" / "render-logs"
-    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    if frames:
-        if not re.fullmatch(r"\d+-\d+", frames):
-            raise RenderError('frames must look like "120-480"')
-        v = version or next_version(item, name)
-        a, b = frames.split("-")
-        out = item / "work" / "segments" / f"{name}.v{v}" / f"{int(a):06d}-{int(b):06d}.mp4"
-        if out.is_file():
-            raise RenderError(f"segment exists: {out.relative_to(item)}; stitch or delete it before re-rendering the same range")
-        out.parent.mkdir(parents=True, exist_ok=True)
-        text = _run(base + common + ["--frames", frames, str(out)] + (["--props", json.dumps(props)] if props else []), logs / f"{name}.v{v}.{a}-{b}.{ts}.log")
-        return {"segment": str(out.relative_to(item)), "version": v, "frames": frames, **probe(out), "cue_misses": _cue_misses(text), "log": str((logs / f"{name}.v{v}.{a}-{b}.{ts}.log").relative_to(item))}
-    if scale and scale != 1.0:
-        v = version or next_version(item, name)
-        out = item / "work" / "proxy" / f"{name}.v{v}.x{scale}.mp4"
-        out.parent.mkdir(parents=True, exist_ok=True)
-        text = _run(base + common + ["--scale", str(scale), str(out)] + (["--props", json.dumps(props)] if props else []), logs / f"{name}.v{v}.proxy.{ts}.log")
-        return {"proxy": str(out.relative_to(item)), "version_it_previews": v, **probe(out), "cue_misses": _cue_misses(text)}
+def _hashes(item: Path, scene_dir: Path) -> dict:
+    """sha256 (short) of every source file the picture depends on: the scene folder and the word timings."""
+    files = sorted(list(scene_dir.rglob("*.ts")) + list(scene_dir.rglob("*.tsx")) + list(scene_dir.rglob("*.json")) + list(scene_dir.rglob("*.css")) + list((item / "work" / "audio").glob("*.words.json")))
+    return {str(p.relative_to(item)): hashlib.sha256(p.read_bytes()).hexdigest()[:12] for p in files if p.is_file()}
+
+
+def _timing_file(rel: str) -> bool:
+    n = rel.rsplit("/", 1)[-1]
+    return n.startswith("timeline") or n.startswith("cues") or n.endswith(".words.json")
+
+
+def _balance(ranges: list[tuple[int, int, str]], n: int) -> list[list[tuple[int, int, str]]]:
+    """Contiguous groups with about the same number of frames each."""
+    total = sum(b - a + 1 for a, b, _ in ranges)
+    n = max(1, min(n, len(ranges)))
+    target = total / n
+    groups: list[list] = [[]]
+    acc = 0
+    for r in ranges:
+        if groups[-1] and acc >= target * len(groups) and len(groups) < n:
+            groups.append([])
+        groups[-1].append(r)
+        acc += r[1] - r[0] + 1
+    return groups
+
+
+def _node_probe(bundle: Path, composition: str, gl: str, props: dict | None) -> dict:
+    r = subprocess.run(["node", str(SCRIPT), json.dumps({"serveUrl": str(bundle), "composition": composition, "gl": gl, "props": props or {}, "probe": True})], cwd=ROOT, capture_output=True, text=True)
+    for line in r.stdout.splitlines():
+        try:
+            o = json.loads(line)
+        except ValueError:
+            continue
+        if "probe" in o:
+            return o["probe"]
+        if "error" in o:
+            raise RenderError(o["error"])
+    raise RenderError(f"could not read the composition: {r.stderr[-600:]}")
+
+
+def _windows(item: Path, scene_dir: Path, bundle: Path, composition: str, gl: str, props: dict | None, n: int) -> tuple[list[tuple[int, int, str]], int, int, dict | None, str]:
+    """Beat windows from the plan module when it has them; otherwise even parts. Returns (windows, total, fps, plan, module_rel)."""
+    module = scene_dir / "cues.ts"
+    plan = None
+    module_rel = ""
+    if module.is_file():
+        module_rel = str(module.relative_to(item))
+        plan = stems_mod.export_plan(item, module_rel)
+    if plan and plan.get("beats"):
+        total, fps = plan["total"], plan["fps"]
+        wins = [(b["from"], b["to"], b["id"]) for b in plan["beats"]]
+    else:
+        p = _node_probe(bundle, composition, gl, props)
+        total, fps = p["durationInFrames"], p["fps"]
+        parts = max(1, n * 2)
+        step = total / parts
+        wins = [(round(i * step), round((i + 1) * step) - 1, f"part-{i + 1:02d}") for i in range(parts)]
+    fixed = []
+    for i, (a, b, wid) in enumerate(wins):
+        a2 = 0 if i == 0 else fixed[-1][1] + 1
+        b2 = (total - 1) if i == len(wins) - 1 else max(a2, wins[i + 1][0] - 1)
+        fixed.append((a2, b2, wid))
+    fixed = [w for w in fixed if w[1] >= w[0]]
+    return fixed, total, fps, plan, module_rel
+
+
+def _seg_name(a: int, b: int) -> str:
+    return f"{a:06d}-{b:06d}.mp4"
+
+
+def render(item: Path, cfg: dict, composition: str, name: str = "", version: int = 0, beats: str = "", reuse_from: int = 0, parallel: int = 0, props: dict | None = None, gl: str = "", entry: str = "") -> dict:
+    t_start = time.time()
+    entry_path = _entry(item, entry)
+    scene_dir = entry_path.parent
+    name = _slug(name or composition)
     v = version or next_version(item, name)
     out = item / "renders" / f"{name}.v{v}.mp4"
     if out.exists():
         raise RenderError(f"{out.relative_to(item)} exists; versions are never overwritten. Next free version is v{next_version(item, name)}")
+    mach = machine.probe(int(cfg.get("max_processes", 4)))
+    n = parallel or mach["render_processes"]
+    logs = item / "work" / "render-logs"
+    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    timings: dict = {}
+    warnings: list[str] = []
+
+    # 1. bundle once
+    t = time.time()
+    bundle = item / "work" / "bundle" / f"{name}.v{v}"
+    if bundle.exists():
+        shutil.rmtree(bundle)
+    _run(["npx", "remotion", "bundle", str(entry_path), "--public-dir", str(item / "work" / "public"), "--out-dir", str(bundle), "--log", "error"], logs / f"{name}.v{v}.bundle.{ts}.log")
+    timings["bundle_s"] = round(time.time() - t, 1)
+
+    # 2. windows
+    t = time.time()
+    wins, total, fps, plan, module_rel = _windows(item, scene_dir, bundle, composition, gl, props, n)
+    timings["plan_s"] = round(time.time() - t, 1)
+    by_id = {wid: (a, b) for a, b, wid in wins}
+
+    # 3. which windows to render, which to reuse
+    segdir = item / "work" / "segments" / f"{name}.v{v}"
+    segdir.mkdir(parents=True, exist_ok=True)
+    hashes = _hashes(item, scene_dir)
+    origin: dict[str, str] = {}
+    to_render = set(range(len(wins)))
+    if beats:
+        names = [s.strip() for s in beats.split(",") if s.strip()]
+        unknown = [x for x in names if x not in by_id]
+        if unknown:
+            raise RenderError(f"unknown beats {unknown}; known: {[w[2] for w in wins]}")
+        if not reuse_from:
+            raise RenderError("beats= needs reuse_from=<version> to take the other segments from")
+        margin = int(cfg.get("margin_beats", 1))
+        idxs = set()
+        for x in names:
+            i = next(k for k, w in enumerate(wins) if w[2] == x)
+            for d in range(0, margin + 1):
+                if i + d < len(wins):
+                    idxs.add(i + d)
+        to_render = idxs
+    if reuse_from:
+        old_dir = item / "work" / "segments" / f"{name}.v{reuse_from}"
+        old_manifest = old_dir / "manifest.json"
+        if not old_dir.is_dir():
+            raise RenderError(f"no segments for v{reuse_from} to reuse")
+        if old_manifest.is_file():
+            old = json.loads(old_manifest.read_text(encoding="utf-8"))
+            changed = sorted(k for k in set(hashes) | set(old.get("hashes", {})) if hashes.get(k) != old.get("hashes", {}).get(k))
+            timing = [k for k in changed if _timing_file(k)]
+            shared = [k for k in changed if not _timing_file(k)]
+            if timing:
+                warnings.append(f"timing or sound plan changed since v{reuse_from} ({', '.join(timing)}): every frame after the change moves; reused segments are unsafe, render everything")
+            if shared:
+                warnings.append(f"files changed since v{reuse_from} beyond the named beats ({', '.join(shared)}): check that the reused beats do not depend on them")
+        for i, (a, b, wid) in enumerate(wins):
+            if i in to_render:
+                continue
+            src = old_dir / _seg_name(a, b)
+            if src.is_file():
+                dst = segdir / src.name
+                if dst.exists():
+                    dst.unlink()
+                try:
+                    os.link(src, dst)
+                except OSError:
+                    shutil.copy2(src, dst)
+                origin[wid] = f"reused from v{reuse_from}"
+            else:
+                to_render.add(i)
+                warnings.append(f"v{reuse_from} has no segment for beat {wid} at {a}-{b}; rendered anew")
+
+    # 4. render the picture in parallel, the sound meanwhile
+    ranges = [wins[i] for i in sorted(to_render)]
+    groups = _balance(ranges, n)
+    t = time.time()
+    procs = []
+    for k, g in enumerate(groups):
+        arg = {"serveUrl": str(bundle), "composition": composition, "out": str(segdir), "gl": gl, "props": props or {}, "ranges": [[a, b] for a, b, _ in g], "crf": cfg.get("crf", 18), "timeoutMs": int(cfg.get("root_timeout_s", 180)) * 1000}
+        if k:
+            time.sleep(3)  # stagger the browser starts so they do not all load the bundle in the same second
+        procs.append((g, subprocess.Popen(["node", str(SCRIPT), json.dumps(arg)], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)))
+    sound: dict = {}
+
+    def _sound():
+        if plan is not None:
+            try:
+                sound.update(stems_mod.stems(item, cfg, module=module_rel, name=name, version=v))
+            except stems_mod.StemsError as e:
+                sound["error"] = str(e)
+    th = threading.Thread(target=_sound)
+    th.start()
+    misses: set[str] = set()
+    per_segment: dict[str, float] = {}
+    errors = []
+    for g, p in procs:
+        outp, err = p.communicate()
+        for line in outp.splitlines():
+            try:
+                o = json.loads(line)
+            except ValueError:
+                continue
+            if "done" in o:
+                a, b = o["done"]
+                per_segment[_seg_name(a, b)] = o["seconds"]
+            if "misses" in o:
+                misses.update(o["misses"])
+            if "error" in o:
+                errors.append(o["error"])
+        if p.returncode != 0:
+            errors.append(err[-600:])
+    th.join()
+    timings["picture_s"] = round(time.time() - t, 1)
+    (logs / f"{name}.v{v}.render.{ts}.log").write_text(json.dumps({"groups": [[list(r) for r in g] for g in groups], "per_segment": per_segment, "errors": errors}, indent=1), encoding="utf-8")
+    if errors:
+        raise RenderError("render failed: " + " || ".join(e[:400] for e in errors[:3]))
+    for i in to_render:
+        a, b, wid = wins[i]
+        origin[wid] = "rendered"
+    if "error" in sound:
+        warnings.append(f"sound could not be built from the plan: {sound['error'][:200]}; audio rendered through Remotion instead")
+
+    # 5. assemble
+    t = time.time()
+    mix = (item / sound["mix"]) if sound.get("mix") else None
+    res = _assemble(item, cfg, bundle, composition, name, v, wins, total, fps, mix, props, logs, ts, warnings)
+    timings["assemble_s"] = round(time.time() - t, 1)
+    timings["total_s"] = round(time.time() - t_start, 1)
+
+    manifest = {"version": v, "composition": composition, "entry": str(entry_path.relative_to(item)), "rendered_at": _now(), "machine": mach, "processes": len(groups),
+                "segments": [{"file": _seg_name(a, b), "frames": f"{a}-{b}", "beat": wid, "origin": origin.get(wid, "rendered"), "seconds": per_segment.get(_seg_name(a, b))} for a, b, wid in wins],
+                "hashes": hashes, "sound": {k: sound[k] for k in ("stems", "mix", "times") if k in sound}, "timings": timings, "warnings": warnings, "cue_misses": sorted(misses), "render": str(out.relative_to(item))}
+    (segdir / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+    shutil.rmtree(bundle, ignore_errors=True)
+    return {"render": str(out.relative_to(item)), "version": v, **res, "beats": len(wins), "rendered": len(to_render), "reused": len(wins) - len(to_render), "processes": len(groups), "machine": mach,
+            "timings": timings, "sound": "from the plan" if mix else "through Remotion", "cue_misses": sorted(misses), "warnings": warnings, "manifest": str((segdir / "manifest.json").relative_to(item))}
+
+
+def _assemble(item: Path, cfg: dict, bundle: Path | None, composition: str, name: str, v: int, wins, total: int, fps: int, mix: Path | None, props, logs: Path, ts: str, warnings: list[str]) -> dict:
+    segdir = item / "work" / "segments" / f"{name}.v{v}"
+    out = item / "renders" / f"{name}.v{v}.mp4"
     out.parent.mkdir(parents=True, exist_ok=True)
-    text = _run(base + common + [str(out)] + (["--props", json.dumps(props)] if props else []), logs / f"{name}.v{v}.{ts}.log")
-    return {"render": str(out.relative_to(item)), "version": v, **probe(out), "cue_misses": _cue_misses(text), "log": str((logs / f"{name}.v{v}.{ts}.log").relative_to(item))}
+    files = []
+    for a, b, wid in wins:
+        f = segdir / _seg_name(a, b)
+        if not f.is_file():
+            raise RenderError(f"missing segment {f.name} for beat {wid}")
+        info = probe(f)
+        if info.get("frames") is not None and info["frames"] != b - a + 1:
+            warnings.append(f"segment {f.name} has {info['frames']} frames, expected {b - a + 1}; the picture would drift against the sound from there")
+        files.append(f)
+    lst = segdir / "concat.txt"
+    lst.write_text("".join(f"file '{f.resolve()}'\n" for f in files), encoding="utf-8")
+    video = segdir / "video.mp4"
+    _run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-an", "-c", "copy", str(video)], logs / f"{name}.v{v}.concat.{ts}.log")
+    if mix is None or not mix.is_file():
+        audio = segdir / "audio.wav"
+        src = str(bundle) if bundle and bundle.exists() else None
+        if not src:
+            raise RenderError("no sound mix and no bundle to render audio from")
+        _run(["npx", "remotion", "render", src, composition, "--codec", "wav", str(audio)] + (["--props", json.dumps(props)] if props else []), logs / f"{name}.v{v}.audio.{ts}.log")
+        mix = audio
+    # no -shortest: it dropped the last frames when the audio packet ended a hair early; the mix is cut to the exact length upstream
+    _run(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-i", str(mix), "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", str(out)], logs / f"{name}.v{v}.mux.{ts}.log")
+    video.unlink(missing_ok=True)
+    info = probe(out)
+    if info.get("frames") is not None and info["frames"] != total:
+        warnings.append(f"the render has {info['frames']} frames, the plan says {total}")
+    return info
 
 
 def stitch(item: Path, cfg: dict, composition: str, name: str = "", version: int = 0, props: dict | None = None) -> dict:
-    """Join the segments of work/segments/<name>.vN/ into renders/<name>.vN.mp4 with one audio pass."""
-    entry = _entry(item)
-    name = re.sub(r"[^a-z0-9-]+", "-", (name or composition).lower()).strip("-")
-    v = version or next_version(item, name)
+    """Join the segments already in work/segments/<name>.vN/ using its manifest; the mix from work/stems if present."""
+    name = _slug(name or composition)
+    v = version or (max(versions(item, name)) + 1 if versions(item, name) else 1)
     segdir = item / "work" / "segments" / f"{name}.v{v}"
-    segs = sorted(segdir.glob("*.mp4"))
-    if not segs:
-        raise RenderError(f"no segments in {segdir.relative_to(item)}")
-    ranges = []
-    for s in segs:
-        a, b = s.stem.split("-")
-        ranges.append((int(a), int(b)))
-    for (a1, b1), (a2, b2) in zip(ranges, ranges[1:]):
-        if a2 != b1 + 1:
-            raise RenderError(f"segments are not contiguous: {a1}-{b1} then {a2}-{b2}; render the missing range first")
-    out = item / "renders" / f"{name}.v{v}.mp4"
-    if out.exists():
-        raise RenderError(f"{out.relative_to(item)} exists; versions are never overwritten")
-    out.parent.mkdir(parents=True, exist_ok=True)
+    man = segdir / "manifest.json"
+    if not man.is_file():
+        raise RenderError(f"no manifest in {segdir}; stitch needs the segments of a render")
+    m = json.loads(man.read_text(encoding="utf-8"))
+    wins = [(int(s["frames"].split("-")[0]), int(s["frames"].split("-")[1]), s["beat"]) for s in m["segments"]]
+    total = wins[-1][1] + 1
+    mix = item / m["sound"]["mix"] if m.get("sound", {}).get("mix") else None
+    warnings: list[str] = []
     logs = item / "work" / "render-logs"
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    lst = segdir / "concat.txt"
-    lst.write_text("".join(f"file '{s.resolve()}'\n" for s in segs), encoding="utf-8")
-    video = segdir / "video.mp4"
-    _run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-an", "-c", "copy", str(video)], logs / f"{name}.v{v}.concat.{ts}.log")
-    audio = segdir / "audio.wav"
-    _run(["npx", "remotion", "render", str(entry), composition, "--public-dir", str(item / "work" / "public"), "--codec", "wav", str(audio)] + (["--props", json.dumps(props)] if props else []), logs / f"{name}.v{v}.audio.{ts}.log")
-    _run(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-i", str(audio), "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", str(out)], logs / f"{name}.v{v}.mux.{ts}.log")
-    manifest = {"version": v, "composition": composition, "segments": [{"file": s.name, "frames": f"{a}-{b}"} for s, (a, b) in zip(segs, ranges)], "stitched_at": _now(), "render": str(out.relative_to(item))}
-    (segdir / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
-    return {"render": str(out.relative_to(item)), "version": v, **probe(out), "segments": len(segs)}
+    res = _assemble(item, cfg, None, composition, name, v, wins, total, 0, mix, props, logs, ts, warnings)
+    return {"render": str((item / "renders" / f"{name}.v{v}.mp4").relative_to(item)), "version": v, **res, "warnings": warnings}

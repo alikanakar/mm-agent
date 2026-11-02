@@ -21,14 +21,14 @@ class StemsError(Exception):
 
 
 def export_plan(item: Path, module: str) -> dict:
-    """Bundle the plan module and run it; returns the plan and writes work/audio-plan.json."""
+    """Bundle the plan module and run it; returns the plan (sounds, and beat windows when the module exports beats()) and writes work/audio-plan.json."""
     mod = (item / module).resolve()
     if not mod.is_file():
         raise StemsError(f"no plan module at {module}")
     tmp = item / "work" / "audio-plan"
     tmp.mkdir(parents=True, exist_ok=True)
     entry = tmp / "entry.ts"
-    entry.write_text(f'import {{ audioPlan }} from "{mod.as_posix()}";\nprocess.stdout.write(JSON.stringify(audioPlan()));\n', encoding="utf-8")
+    entry.write_text(f'import * as m from "{mod.as_posix()}";\nconst plan = m.audioPlan();\nplan.beats = typeof m.beats === "function" ? m.beats() : null;\nprocess.stdout.write(JSON.stringify(plan));\n', encoding="utf-8")
     out = tmp / "plan.cjs"
     r = subprocess.run(["npx", "esbuild", str(entry), "--bundle", "--platform=node", "--format=cjs", f"--tsconfig={ROOT / 'tsconfig.json'}", f"--outfile={out}", "--log-level=error"], cwd=ROOT, capture_output=True, text=True)
     if r.returncode != 0:

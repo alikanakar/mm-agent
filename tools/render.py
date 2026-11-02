@@ -5,8 +5,10 @@ render(): bundles the scene once, reads the beat windows from the scene's plan m
   renders one segment file per beat, builds the soundtrack once from the plan with ffmpeg (stems.py) while the picture
   renders, joins the segments with a stream copy, lays the mix under, and writes renders/<name>.vN.mp4. Never overwrites.
   beats="a,b"       render only those beats (plus the beat after each, which carries its fade), and take every other
-                    segment from reuse_from's folder. The tool warns when files changed in a way that makes reuse unsafe;
-                    it does not refuse.
+                    segment from reuse_from's folder. A segment is reused only when its beat's frame window is the same as
+                    in that version; a beat whose window moved or is new is drawn. Other changed scene files are noted,
+                    not refused.
+  The scene entry is the call's `entry`, else the plan header's `scene:` key, else work/scene/index.tsx.
   parallel=N        processes; 0 means what the machine probe says.
   A manifest per version records the machine, the segments and where each came from, the file hashes, timings, warnings.
 stitch(): joins whatever segments are in a version's folder, with the mix if one exists. For recovery.
@@ -26,6 +28,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import machine
+import plan as plan_mod
 import stems as stems_mod
 
 
@@ -46,7 +49,9 @@ def _slug(s: str) -> str:
 
 
 def _entry(item: Path, entry: str) -> Path:
-    e = (item / entry) if entry else item / "work" / "scene" / "index.tsx"
+    """The scene entry: the call's, else the plan header's `scene:` key, else work/scene/index.tsx."""
+    entry = entry or plan_mod.setting(item, "scene") or "work/scene/index.tsx"
+    e = item / entry
     if not e.is_file():
         raise RenderError(f"no scene entry at {e}")
     return e
@@ -225,13 +230,17 @@ def render(item: Path, cfg: dict, composition: str, name: str = "", version: int
         old_manifest = old_dir / "manifest.json"
         if not old_dir.is_dir():
             raise RenderError(f"no segments for v{reuse_from} to reuse")
+        old_wins: dict[str, str] = {}
         if old_manifest.is_file():
             old = json.loads(old_manifest.read_text(encoding="utf-8"))
+            old_wins = {s["beat"]: s["frames"] for s in old.get("segments", [])}
+            # reuse is decided per beat by its frame window, not by which files changed: a renamed key or a paragraph
+            # added after the change point leaves the earlier windows as they were, and those beats are safe to reuse
+            moved = [f"{wid} ({old_wins[wid]} -> {a}-{b})" for a, b, wid in wins if wid in old_wins and old_wins[wid] != f"{a}-{b}"]
+            if moved:
+                warnings.append(f"beats whose window moved since v{reuse_from} are drawn anew: {', '.join(moved)}")
             changed = sorted(k for k in set(hashes) | set(old.get("hashes", {})) if hashes.get(k) != old.get("hashes", {}).get(k))
-            timing = [k for k in changed if _timing_file(k)]
             shared = [k for k in changed if not _timing_file(k)]
-            if timing:
-                warnings.append(f"timing or sound plan changed since v{reuse_from} ({', '.join(timing)}): every frame after the change moves; reused segments are unsafe, render everything")
             if shared:
                 warnings.append(f"files changed since v{reuse_from} beyond the named beats ({', '.join(shared)}): check that the reused beats do not depend on them")
         for i, (a, b, wid) in enumerate(wins):
@@ -249,7 +258,8 @@ def render(item: Path, cfg: dict, composition: str, name: str = "", version: int
                 origin[wid] = f"reused from v{reuse_from}"
             else:
                 to_render.add(i)
-                warnings.append(f"v{reuse_from} has no segment for beat {wid} at {a}-{b}; rendered anew")
+                if wid not in old_wins:
+                    warnings.append(f"beat {wid} is new since v{reuse_from}; drawn anew")
 
     # 4. render the picture in parallel, the sound meanwhile
     ranges = [wins[i] for i in sorted(to_render)]

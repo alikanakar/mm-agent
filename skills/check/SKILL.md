@@ -15,12 +15,12 @@ The measuring tools do not judge. They report what is in the file. Reading is th
 
 ## When
 - Plan time: the shot list, the sources.
-- After a proxy: picture and motion, before building further on it.
+- Before the first full render: stills of key moments and a contact sheet, read by eye.
 - After a render: picture, motion, stems and the profile, once per version. Say how long a measurement takes before running it on a long file.
 
 ## What each tool reports
 - `check`: length and format, dark frames and dark runs, frozen runs, loudness, true peak, silences. Physics here: the peak. A dark or frozen run is a note unless the plan did not ask for a hold there and the footage was meant to play.
-- `motion`: visual change per second, the mean, the stretches below a threshold. The threshold is a parameter, not a verdict; dark footage reads low, bright graphics read high. Compare with pieces the human has accepted before trusting a number.
+- `motion`: visual change per second, the mean, the stretches below a threshold. The threshold is a parameter, not a verdict; dark footage reads low, bright graphics read high, and the number is only comparable between files made by the same encoder with the same settings. Compare with pieces the human has accepted before trusting a number.
 - `stems`: builds the stems and their sum from the audio plan, without video. Pass the render to compare the sum with it; the gap is the flag.
 - `loudness`: one file's loudness and peak.
 - `audio_profile`: each stem per second, the music's quiet points, seconds where music comes within a margin of the voice while the voice is present, sudden music rises. The margin is a parameter. Whether music near or over the voice is a fault depends on the plan.

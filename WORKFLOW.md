@@ -30,7 +30,7 @@ One item at a time. Stages in order. The two gates are stops: you wait for the h
    - Archive files through `stock_fetch`; it writes a frame-width working copy beside any original that is wider, and the scene uses the copy. Generated stills: look at them, then `trim` if they carry borders.
    - Build the scene in `work/scene/` with the shared library (`tools/remotion/mm/`) when the plan's register has a kit, or from scratch. Forking a kit into the item is allowed. Items import shared code; they never paste it.
    - Render stills of key moments and look at them before the first full render.
-   - Render with the `render` tool, always as the next `vN`, full size. The tool splits the piece at the beats, draws them in parallel, builds the sound once from the plan and joins the result. For a fix: name the beats it touches (`beats=`, `reuse_from=`); the rest is taken from the version before. A timing change or a shared file change means render everything; the tool warns, the agent decides. No proxy: a smaller picture is not faster. Say what was rendered and what was reused.
+   - Render with the `render` tool, always as the next `vN`, full size. The tool splits the piece at the beats, draws them in parallel, builds the sound once from the plan and joins the result. For a fix: name the beats it touches (`beats=`, `reuse_from=`); a beat is reused only when its frame window is unchanged since that version, a moved or new beat is drawn, other changed files are noted and the agent decides. No proxy: a smaller picture is not faster. Say what was rendered and what was reused.
    - Diagnose a visual problem from `check` on a frame range, never from one grabbed frame.
 
 5. **Check.** Run `check` and `motion` on the render and `audio_profile` on the stems the render built. They report numbers; two physical flags, everything else a note read against the plan (the `check` skill). Write `checks/report.md`, one section per version: the file's numbers (length, size, dimensions), dark or frozen frames, loudness and silence, unmatched cue words, the sources' fetch status, every acceptance criterion as pass, fail or deliberate, and a **Mix** section: the loudness chart, the deliberate list, and three short lines on what the voice, the music and the effects do and where they clash. Fix what is a real fail, then re-check.
@@ -74,12 +74,15 @@ thread:
 idea:
 series:
 voice:
+scene:
 budget_usd: 2.0
 samples_budget_usd: 0.15
 ---
 ```
 
 `voice` is the narrator the human approved at Gate 1, as a key of the brand's `tts.voices` or a voice id; the speech tool reads it when a call names none, so a later session cannot fall back to the brand default by accident. A key in the latest `plan.vN.md` wins over `plan.md`.
+
+`scene` is the scene entry under the item, for example `work/scene/index.tsx`; the render and stems tools read it when a call names none. Leave it empty when the scene lives in the default folder. The header is the item's contract for tools: a value a tool needs later goes here, not into a gate note.
 
 The headings follow the Plan stage above, in that order. Sections that do not apply (Research, Characters) are left with "none".
 

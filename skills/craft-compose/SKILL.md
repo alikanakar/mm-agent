@@ -17,14 +17,14 @@ Composing is turning the shot list into a composition the renderer can draw. The
 ## The plan object
 - One object holds every cue: the frame where each named moment starts, read from the spoken words. The composition and the sound plan both read it, so the two agree by construction.
 - **Keys are unique across the whole object.** A key written twice silently takes the later value and the earlier beat follows it. After adding a batch of keys, search for duplicates before rendering.
-- Beat windows come from the shot table's cue words. A beat is what the human can name. Keep the shot table current: it decides the windows, the credits and what the fix path can address.
+- The plan module turns the clock into windows: a voice beat from its words, a governed beat from what governs it. Beat windows come from the shot table's cue words. A beat is what the human can name. Keep the shot table current: it decides the windows, the credits and what the fix path can address.
 - A cue names the spoken word it waits for and which occurrence. A cue that misses is logged by the renderer; read the log after every render and leave no miss.
 
 ## Habits that keep a beat alive
 - **The first element of a beat arrives with the beat**, not with its cue word. A beat whose first element waits several seconds for a cue leaves an empty frame.
 - **Something always moves.** A held graphic reads as a frozen frame. Give every held element a slow drift, let the backdrop move a little, or put footage behind it. Text is never the only motion.
 - **A still always carries a camera move.** A pan, a push or a drift, never a static picture.
-- **Footage must be at least as long as the beat it sits under**, or it becomes a frozen frame. Pick the longer clip, or start it later with a start offset and a length.
+- **Footage must be at least as long as the window it sits under**, or it becomes a frozen frame, and a live card on top hides the freeze from the measurements. The window is known only once the clock exists; check the fit then, with the variety tool, and again after any re-record. Pick a longer clip, start it earlier, or use less of it.
 - **A beat is one device plus its backdrop.** A still, a clip and a drawn device all count as elements and can stack in one beat, but no two neighbouring beats use the same device.
 - **When a new group arrives, the previous group exits at the same cue.** Otherwise the frame fills up. Write each exit against the next movement's first cue.
 - Motion that only touches a small element barely registers on a dark frame. Motion that touches the whole frame does: a camera drift, a moving backdrop, footage behind.

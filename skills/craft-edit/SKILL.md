@@ -12,6 +12,7 @@ An edit is a change to a piece the human has already seen. The aim is to touch a
 - When a paragraph is re-recorded, cue the first new beat at the first word of that paragraph. Every earlier beat then keeps its window, and the fix path reuses it.
 - A change to timing, a speech file or the plan object moves every frame after it. Beats before it do not move. The render tool compares each beat's window with the version before; a beat whose window is unchanged is reused, the rest are drawn.
 - A renamed key or an added key is not a timing change. Only a moved cue is.
+- A re-record changes the clock. Run the fit check again before rendering: a clip that fitted the old window may not fit the new one.
 
 ## What moves with the facts
 - When the facts move, three things move with them: the "as of" line, the credits and their sources, and the script's hedges. Check all three before the voice is recorded.

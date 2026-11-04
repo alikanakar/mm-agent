@@ -47,7 +47,7 @@ Default project: `projects/closemind/`.
 @WORKFLOW.md
 
 ## Skills
-- Five kinds. A craft is how to make one kind of material (speech, sound, image, video, research, story, compose, edit, render, 3d). A register is a look and a tone, with its visual kit and its sound style. A format is an end product. A platform is a channel's limits. `check` is how to read the measuring tools: two physical flags, everything else a note read against the plan and told to the human.
+- Five kinds. A craft is how to make one kind of material (speech, sound, image, video, research, story, compose, edit, render, 3d). A register is a look and a tone, with its visual kit and its sound style. A format is an end product. A platform is a channel's limits. `check` is how to read the measuring tools: three physical flags, everything else a note read against the plan and told to the human.
 - A skill holds methods, pitfalls and costs. It never holds the taste of one piece. Taste goes to `brand/taste.md` when it is the brand's, or into the plan when it is for one item.
 - Everything in a skill is a default. The idea or the human can override it. Platform numbers (length, loudness) are advice, not rules.
 - The plan may propose a register or a format that does not exist yet when the idea needs it.

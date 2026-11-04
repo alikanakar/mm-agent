@@ -339,9 +339,12 @@ def trim(item: str, image: str, tolerance: int = 18, pad: int = 0, project: str 
 
 
 @mcp.tool()
-def variety_check(item: str, shots: str = "work/scene/shots.json", project: str = "closemind") -> str:
-    """Read a shot list as data (shots.json: beats with cue, device, asset, asset_seconds, use_from, use_seconds, text_blocks) and report device counts, consecutive repeats of a device, beats with more than two text blocks, and footage beats that ask for more seconds than the clip has. Run at plan time. Numbers only; read them with the check skill."""
-    return _local(project, item, lambda folder, **kw: variety.variety_check(folder / kw["shots"]), shots=shots)
+def variety_check(item: str, shots: str = "", project: str = "closemind") -> str:
+    """Read a shot list as data (shots.json: beats with cue, device, asset, asset_seconds, use_from, text_blocks) and report device counts, consecutive repeats, cluttered beats, and the fit: once the clock exists and the plan module beside the shot list (cues.ts) exports the beat windows, a footage beat whose window is longer than its clip has left is a flag. Run after the clock is made and before the first render, and again after any re-record. shots defaults to shots.json beside the scene entry the plan header names. Numbers only; read them with the check skill."""
+    def run(folder, **kw):
+        shots_path = kw["shots"] or str(Path(plan_mod.setting(folder, "scene") or "work/scene/index.tsx").parent / "shots.json")
+        return variety.variety_check(folder / shots_path)
+    return _local(project, item, run, shots=shots)
 
 
 @mcp.tool()

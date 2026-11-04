@@ -7,6 +7,9 @@ description: How narration is made - the voice from the plan's contract, one cal
 
 Speech is paid and it drives every timing in the piece. Two habits matter most: the right voice, every time, and knowing the cost before the call.
 
+## Speech as the clock
+- In a narrated piece the voice is the clock: it is made first, it does not move afterwards, and every picture fits to it. When the plan names another clock (a track, a length), the words carry a budget, are cut to it before Gate 1, and speech is checked against its window like any other timed element.
+
 ## The voice
 - The voice is the one the human approved at Gate 1, written in the plan header. The speech tool reads it when a call names none. Never rely on the brand default; a later session will not remember which voice was chosen, the header will.
 - A take in the wrong voice is retired, not deleted, and the cost is recorded with the reason.

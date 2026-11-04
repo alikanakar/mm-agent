@@ -4,7 +4,9 @@ Free, no key. Config: projects/<project>/brand/models.json, key "commons". Rules
 Wikimedia User-Agent policy and API etiquette: a descriptive client name (never a generic agent), requests
 in series with a pause between them, maxlag on every call, exponential backoff on ratelimited/maxlag errors,
 cached searches, downloads only from the transcoded derivative URLs with a size cap.
-Licence policy "unrestricted": CC0 and public domain only; attribution never required, no restrictions.
+Licence policy "unrestricted": CC0 and public domain only, attribution never required, and no Commons restriction notice
+(trademark, personality rights, insignia). Policy "credited": also CC BY and CC BY-SA, and files that carry a restriction
+notice are returned with the notice in `restrictions` so the agent can judge them against the brand's people-and-marks rule.
 """
 from __future__ import annotations
 
@@ -129,15 +131,28 @@ def _free(em: dict) -> bool:
     return any(k in short for k in _FREE) and attr != "true" and not restr
 
 
+def _needs_credit(em: dict) -> bool:
+    short = (em.get("LicenseShortName", {}).get("value") or "").lower()
+    attr = str(em.get("AttributionRequired", {}).get("value", "")).lower()
+    return attr == "true" or short.startswith(_CREDITED)
+
+
+def _restrictions(em: dict) -> str:
+    """Commons' notice that something in the picture is restricted beyond copyright: a trademark, a person, an insignia."""
+    return (em.get("Restrictions", {}).get("value") or "").strip()
+
+
 def _allowed(em: dict, policy: str) -> bool:
-    """unrestricted: CC0 and public domain only. credited: also CC BY and CC BY-SA (any version), never NC or ND."""
+    """unrestricted: CC0 and public domain only, no restriction notice. credited: also CC BY and CC BY-SA (any version),
+    never NC or ND; a restriction notice does not exclude the file, it is reported."""
     if _free(em):
         return True
     if policy != "credited":
         return False
     short = (em.get("LicenseShortName", {}).get("value") or "").lower()
-    restr = (em.get("Restrictions", {}).get("value") or "").strip()
-    return short.startswith(_CREDITED) and "nc" not in short and "nd" not in short and not restr
+    free_lic = any(k in short for k in _FREE)
+    credited_lic = short.startswith(_CREDITED) and "nc" not in short and "nd" not in short
+    return free_lic or credited_lic
 
 
 def _pages(data: dict) -> list[dict]:
@@ -212,7 +227,8 @@ def search(item: Path, cfg: dict, query: str, max_seconds: float = 60, min_heigh
             "license": em.get("LicenseShortName", {}).get("value"),
             "license_url": em.get("LicenseUrl", {}).get("value"),
             "author": _strip(em.get("Attribution", {}).get("value") or em.get("Artist", {}).get("value", "")),
-            "attribution_required": str(em.get("AttributionRequired", {}).get("value", "")).lower() == "true",
+            "attribution_required": _needs_credit(em),
+            "restrictions": _restrictions(em),
             "year": _year(em),
             "seconds": round(dur, 1),
             "source_width": ii.get("width"), "source_height": ii.get("height"),
@@ -271,21 +287,23 @@ def fetch(item: Path, cfg: dict, title: str, max_height: int = 1080, policy: str
     side = {
         "title": title, "page": ii.get("descriptionurl"), "license": em.get("LicenseShortName", {}).get("value"), "license_url": em.get("LicenseUrl", {}).get("value"),
         "author": _strip(em.get("Attribution", {}).get("value") or em.get("Artist", {}).get("value", "")), "credit": _strip(em.get("Credit", {}).get("value", "")),
-        "attribution_required": not _free(em), "policy": pol, "derivative": best.get("key"), "width": best.get("width"), "height": best.get("height"),
+        "attribution_required": _needs_credit(em), "restrictions": _restrictions(em), "policy": pol, "derivative": best.get("key"), "width": best.get("width"), "height": best.get("height"),
         "seconds": round(float(ii.get("duration") or 0), 1), "fetched_at": _now(), "file": str(dest.relative_to(item)),
     }
     if side["attribution_required"]:
         side["credit_line"] = f"{title[5:]} by {side['author'] or 'unknown author'}, {side['license']}, via Wikimedia Commons"
-    result = {"file": side["file"], "license": side["license"], "attribution_required": side["attribution_required"], "seconds": side["seconds"], "width": side["width"], "height": side["height"], "bytes": dest.stat().st_size}
+    result = {"file": side["file"], "license": side["license"], "attribution_required": side["attribution_required"], "restrictions": side["restrictions"], "seconds": side["seconds"], "width": side["width"], "height": side["height"], "bytes": dest.stat().st_size}
+    if side["restrictions"]:
+        result["note_restrictions"] = "Commons marks something in this picture as restricted beyond copyright; judge it against the people-and-marks rule and say so in the plan"
     if dest.suffix.lower() in (".jpg", ".jpeg", ".png"):
         import images
         wc = images.working_copy(dest, int(cfg.get("working_copy_max_width", 1920)))
         if wc.get("copied"):
             side["working_copy"] = str(Path(wc["file"]).relative_to(item))
             result["working_copy"] = side["working_copy"]
-            result["note"] = "the scene should use working_copy; the original stays for provenance"
+            result["note"] = "working_copy is for looking; the composition uses the original"
     dest.with_suffix(".json").write_text(json.dumps(side, ensure_ascii=False, indent=1), encoding="utf-8")
     result["sidecar"] = str(dest.with_suffix(".json").relative_to(item))
     with (item / "work" / "stock" / "sources.md").open("a", encoding="utf-8") as f:
-        f.write(f"- {dest.name}: {title}, {side['license']}, {side['author'] or 'unknown author'}, {side['page']}" + (f" · CREDIT REQUIRED: {side['credit_line']}" if side["attribution_required"] else "") + "\n")
+        f.write(f"- {dest.name}: {title}, {side['license']}, {side['author'] or 'unknown author'}, {side['page']}" + (f" · CREDIT REQUIRED: {side['credit_line']}" if side["attribution_required"] else "") + (f" · RESTRICTION: {side['restrictions']}" if side["restrictions"] else "") + "\n")
     return result

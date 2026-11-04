@@ -74,4 +74,11 @@ Default project: `projects/closemind/`.
 
 ## Licences
 - Default: public domain and CC0 only, no attribution. Credited licences (CC BY, CC BY-SA) only when the brief asks; then a credits card is generated from the sidecars.
-- Every archive file has a sidecar and a line in `work/stock/sources.md`.
+- Every archive file has a sidecar and a line in `work/stock/sources.md`. A Commons restriction notice (a trademark, a person) travels with the file into the sidecar and the sources list.
+
+## People, marks and screens
+Copyright is one question; who or what is in the picture is another. Three tiers. The brand's `models.json` can tighten them, never loosen.
+- **Free.** A company's name or mark used to say which company is meant. Signage, storefronts and products that happen to be in a clip, as long as they are not the point of the frame. Buildings.
+- **With a line in the plan's Assets section.** A photograph of a public figure: public domain, CC0 or credited, with a caption saying who, where and when, in a beat that is about that person. A cropped excerpt of a real screen used as evidence for what is said about it. The line names the file, the person or the screen, and the beat.
+- **Never.** Private individuals, and faces in stock clips without a release. A face beside a claim that is not about that person. A real mark on a recreation (a notice, an interface, a document, a thumbnail) or anything that could pass as the company's own. A whole page or a creative work as a screenshot.
+- **Generated pictures and clips** are allowed and follow the same tiers. They may show invented people; they never show a real, identifiable person, a real mark or a real product. A realistic generated picture of a real place or event is marked as generated in the credits, and the platform's disclosure for realistic synthetic content is set when posting; stylised work needs neither. The generator's own terms are part of the core config.

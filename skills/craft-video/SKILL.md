@@ -8,7 +8,7 @@ description: How archive clips come into a piece - a frame looked at before use,
 An archive clip gives a beat a place. It is footage, not the point, so it has to behave: long enough, clean, and in its own sequence.
 
 ## Choosing a clip
-- Look at a frame of the clip before it becomes a backdrop. Titles lie; a frame does not. Lit signage, storefronts, screens and faces are what the brand rules forbid, and dark footage hides them until the render.
+- Look at a frame of the clip before it becomes a backdrop. Titles lie; a frame does not. Signage, storefronts and products that happen to be in the frame are fine; prominence is the test, a sign that becomes the point of the frame is not incidental any more. Faces of private people are never used. Dark footage hides all of this until the render, so look at a bright frame.
 - The clip must be at least as long as the window it sits under, counted from its start offset. A clip that runs out becomes a frozen frame. The window is known only once the clock exists, so the fit is checked then, not at plan time, and again after any re-record. A clip used in two beats starts where each beat wants it; nothing is owed between the two uses unless the row says the second continues the first.
 - Resolution: check the size you can download before giving a clip a full-frame role. A small clip behind a device, with a vignette, is fine; a small clip alone on the frame is not.
 - Converting a clip to another codec does not speed up the render. Do not add a conversion step.
@@ -21,3 +21,7 @@ An archive clip gives a beat a place. It is footage, not the point, so it has to
 ## Records
 - Every clip has a sidecar and a line in the sources file. The credits card is built from the sidecars of credited files.
 - The shot table names the clip by its file. A swap is complete only when the shot table says the new name.
+
+## Generated clips
+- Generated clips follow the people-and-marks tiers: invented people are fine, a real person, mark or product is never generated. A realistic clip of a real place or event is marked as generated in the credits and disclosed on the platform; stylised work is not.
+- Generated clips are short and loop badly. Treat them as a still with motion: one beat, one use, a camera move over them, never a backdrop for a long beat.

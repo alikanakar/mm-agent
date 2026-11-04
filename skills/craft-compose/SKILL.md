@@ -1,11 +1,11 @@
 ---
 name: craft-compose
-description: How a scene is built from a plan - frames that depend on the frame number alone, pictures and clips through the renderer's own components, sound only in the plan file, one plan object with unique keys, and the habits that keep every beat alive and every segment exact.
+description: How a composition is built from a plan - frames that depend on the frame number alone, pictures and clips through the renderer's own components, sound only in the plan file, one plan object with unique keys, and the habits that keep every beat alive and every segment exact.
 ---
 
 # Craft: compose
 
-Composing is turning the shot list into a scene the renderer can draw. The renderer draws beats in parallel and reuses beats across versions, so the scene has to be exact: the same frame number must give the same picture, every time, from any starting point.
+Composing is turning the shot list into a composition the renderer can draw. The words are the workflow's: a scene is a stretch of the story and holds beats; a beat is one shot row, one device, one window; a cut is one edit point and can also happen inside a beat. The renderer draws beats in parallel and reuses beats across versions, so the composition has to be exact: the same frame number must give the same picture, every time, from any starting point.
 
 ## Rules that keep a segment exact
 - **Every frame from its frame number alone.** No component may remember the previous frame or count anything up over time. A segment can start on any frame; what it draws there must not depend on what came before.
@@ -15,7 +15,7 @@ Composing is turning the shot list into a scene the renderer can draw. The rende
 - **Encoding is quality based, never a fixed bitrate**, so the joins between segments do not show.
 
 ## The plan object
-- One object holds every cue: the frame where each named moment starts, read from the spoken words. The scene and the sound plan both read it, so the two agree by construction.
+- One object holds every cue: the frame where each named moment starts, read from the spoken words. The composition and the sound plan both read it, so the two agree by construction.
 - **Keys are unique across the whole object.** A key written twice silently takes the later value and the earlier beat follows it. After adding a batch of keys, search for duplicates before rendering.
 - Beat windows come from the shot table's cue words. A beat is what the human can name. Keep the shot table current: it decides the windows, the credits and what the fix path can address.
 - A cue names the spoken word it waits for and which occurrence. A cue that misses is logged by the renderer; read the log after every render and leave no miss.
@@ -29,8 +29,8 @@ Composing is turning the shot list into a scene the renderer can draw. The rende
 - **When a new group arrives, the previous group exits at the same cue.** Otherwise the frame fills up. Write each exit against the next movement's first cue.
 - Motion that only touches a small element barely registers on a dark frame. Motion that touches the whole frame does: a camera drift, a moving backdrop, footage behind.
 
-## Files the scene uses
-- Pass the original file to the scene, never the working copy. A working copy is for looking; enlarged to the frame it goes soft.
+## Files the composition uses
+- Pass the original file to the composition, never the working copy. A working copy is for looking; enlarged to the frame it goes soft.
 - Name assets in the shot table by their file. The credits are built from those names; a swap is complete only when the shot table names the new file.
 - Items import shared code from the library; they never paste it. Forking a kit into the item is allowed.
 

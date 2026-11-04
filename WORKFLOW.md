@@ -6,7 +6,7 @@ One item at a time. Stages in order. The two gates are stops: you wait for the h
 
 1. **Clarify.** Read `brand/BRAND.md`, `brand/claims.md`, `brand/taste.md`, then the skills the item needs: `format-<format>`, `register-<register>`, `platform-<platform>`, and the crafts the work will use. If the idea needs a register or format that does not exist, say so and plan it anyway. Ask the human only what still changes the plan, once, in one message, each question with a proposed default. What the brief already settles is an assumption, stated in one line above the questions. If the prompt contradicts any file, add that as a question with the file's rule as the default. Do not create the item folder yet.
 
-2. **Plan.** Call `create_item` with a slug. It creates the folder, the scene and public folders, and writes the plan headings. Fill the plan, section by section, in this order:
+2. **Plan.** Call `create_item` with a slug. It creates the folder, the composition folder (`work/scene/`) and the public folder, and writes the plan headings. Fill the plan, section by section, in this order:
    - **Brief.** The ask as the human gave it, the Clarify answers, overrides.
    - **Goal.**
    - **Audience.** The segments this is for, as hypotheses. Mark the primary one.
@@ -27,8 +27,8 @@ One item at a time. Stages in order. The two gates are stops: you wait for the h
 4. **Produce.**
    - Speech one call per paragraph, with the previous and next text for continuity. Then level every speech file to one loudness (the render tool does it).
    - Sounds: look in the brand's sound library first, then generate. Music at the length the piece needs, or shorter and starting later. Cut music only at its quiet spots.
-   - Archive files through `stock_fetch`; it writes a frame-width working copy beside any original that is wider, and the scene uses the copy. Generated stills: look at them, then `trim` if they carry borders.
-   - Build the scene in `work/scene/` with the shared library (`tools/remotion/mm/`) when the plan's register has a kit, or from scratch. Forking a kit into the item is allowed. Items import shared code; they never paste it.
+   - Archive files through `stock_fetch`; it writes a frame-width working copy beside any original that is wider. The copy is for looking; the composition uses the original. Generated stills: look at them, then `trim` if they carry borders.
+   - Build the composition in `work/scene/` with the shared library (`tools/remotion/mm/`) when the plan's register has a kit, or from scratch. Forking a kit into the item is allowed. Items import shared code; they never paste it.
    - Render stills of key moments and look at them before the first full render.
    - Render with the `render` tool, always as the next `vN`, full size. The tool splits the piece at the beats, draws them in parallel, builds the sound once from the plan and joins the result. For a fix: name the beats it touches (`beats=`, `reuse_from=`); a beat is reused only when its frame window is unchanged since that version, a moved or new beat is drawn, other changed files are noted and the agent decides. No proxy: a smaller picture is not faster. Say what was rendered and what was reused.
    - Diagnose a visual problem from `check` on a frame range, never from one grabbed frame.
@@ -41,6 +41,13 @@ One item at a time. Stages in order. The two gates are stops: you wait for the h
 
 Run `ledger_rebuild` at the start of a session and after Gate 2.
 
+## Words
+
+- **Composition.** The whole film as code, in `work/scene/`. The folder and the `scene:` header key keep that older name.
+- **Scene.** A stretch of the story: one place, one idea, one movement. It holds beats.
+- **Beat.** One row of the shot table: one device with its backdrop, from one spoken cue word to the next row's. The render tool cuts the piece at beat boundaries, draws beats in parallel and reuses them one by one. A beat is the smallest thing the human can name and the tool can address.
+- **Cut.** One edit point. Every beat boundary is a cut or a fade, but a cut can also happen inside a beat: a backdrop changes, a card enters, a still hands over to a clip. The tool does not see those; only the composition does.
+
 ## Item folder
 
 Created by `create_item`, never by hand. Name: four-digit id plus slug, for example `output/0006-wells-fargo-sales-scandal/`.
@@ -49,7 +56,7 @@ Created by `create_item`, never by hand. Name: four-digit id plus slug, for exam
 plan.md        the contract; frozen at Gate 1; later versions as plan.vN.md
 log.md         gate lines, appended by record_gate only
 copy/          the words, one file per platform
-work/          scene/ Remotion source; public/ links to brand assets, audio, images, stock, frames;
+work/          scene/ the composition (Remotion source); public/ links to brand assets, audio, images, stock, frames;
                audio/ speech, music, sfx and their words files; images/ generated and working copies;
                stock/ archive files with sidecars and sources.md; segments/ one file per beat per version, with a manifest;
                stems/ the soundtrack per version, built from the plan: voice, music, sfx, ambience, mix; receipts.jsonl every paid call; notes.md
@@ -82,7 +89,7 @@ samples_budget_usd: 0.15
 
 `voice` is the narrator the human approved at Gate 1, as a key of the brand's `tts.voices` or a voice id; the speech tool reads it when a call names none, so a later session cannot fall back to the brand default by accident. A key in the latest `plan.vN.md` wins over `plan.md`.
 
-`scene` is the scene entry under the item, for example `work/scene/index.tsx`; the render and stems tools read it when a call names none. Leave it empty when the scene lives in the default folder. The header is the item's contract for tools: a value a tool needs later goes here, not into a gate note.
+`scene` is the composition's entry file under the item, for example `work/scene/index.tsx`; the render and stems tools read it when a call names none. Leave it empty when the composition lives in the default folder. The header is the item's contract for tools: a value a tool needs later goes here, not into a gate note.
 
 The headings follow the Plan stage above, in that order. Sections that do not apply (Research, Characters) are left with "none".
 

@@ -5,7 +5,7 @@ description: How stills come into a piece - archive first, the original file for
 
 # Craft: image
 
-A still is a picture the scene moves over. It can come from the archive, from generation, or from a render of the scene itself.
+A still is a picture the camera moves over. It can come from the archive, from generation, or from a render of the composition itself.
 
 ## Finding one
 - Archive first for anything that should look real; generation only when the archive has nothing. Stylised pictures are generated.
@@ -15,10 +15,10 @@ A still is a picture the scene moves over. It can come from the archive, from ge
 
 ## Size
 - Check the size you can actually download before giving a still a full-frame role. A camera move on a still needs more pixels than the frame: a push or a pan shows the edges of a picture that only just fits.
-- The working copy is for looking. The scene gets the original file. Enlarging a working copy to the frame goes soft.
+- The working copy is for looking. The composition gets the original file. Enlarging a working copy to the frame goes soft.
 - A generated still is looked at, then trimmed if it carries borders.
 
-## In the scene
+## In the frame
 - A still always moves: a pan, a push or a drift. The move is slow enough to read as a camera, not a slide.
 - A still can sit behind a drawn device as its backdrop; a gradient or vignette keeps the device readable.
 - Pictures of events are checked against the dates of the events.

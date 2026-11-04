@@ -13,7 +13,7 @@ An archive clip gives a beat a place. It is footage, not the point, so it has to
 - Resolution: check the size you can download before giving a clip a full-frame role. A small clip behind a device, with a vignette, is fine; a small clip alone on the frame is not.
 - Converting a clip to another codec does not speed up the render. Do not add a conversion step.
 
-## In the scene
+## In the frame
 - Every clip sits inside a sequence that starts where the clip starts. Otherwise its clock runs from the film's start and a short clip freezes on its last frame.
 - Full-bleed behind the drawn elements, with a small parallax from the camera and a vignette, reads as place. A clip framed inside a drawn element reads as a television.
 - The clip goes through the renderer's own video component, which waits for the file before a frame is captured.

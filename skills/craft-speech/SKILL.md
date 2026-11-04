@@ -19,8 +19,8 @@ Speech is paid and it drives every timing in the piece. Two habits matter most: 
 - Speech files are cached by their text and voice: the same paragraph is never paid for twice.
 
 ## What comes back
-- Every speech file has a word-timing file beside it. The scene's cues read it; the render's beat windows come from it. A speech file without timings cannot be cued.
-- Level every speech file to one loudness before the scene uses it.
+- Every speech file has a word-timing file beside it. The composition's cues read it; the render's beat windows come from it. A speech file without timings cannot be cued.
+- Level every speech file to one loudness before the composition uses it.
 - Reading speed depends on the voice and on the punctuation. Measure it on the first paragraph and estimate the length of the piece from that, not from a general number.
 
 ## Re-recording

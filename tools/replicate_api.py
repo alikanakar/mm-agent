@@ -437,6 +437,15 @@ def upscale_video(item: Path, cfg: dict, budget_usd: float, video: str, name: st
     inp = {"video": str(src), "target_resolution": target, "target_fps": int(fps)}
     res = run(item, cfg, budget_usd, f"{name}-{target}", m, inp, kind="video", task="upscale-video", estimate_only=estimate_only, usd_override=usd)
     res.update({"model": m, "input": info, "blocks_of_5s": int(blocks)})
+    if not estimate_only and res.get("files"):
+        # the model returns 10-bit HEVC, which the composition's browser does not play: an 8-bit H.264 copy is the file to use
+        src_out = item / res["files"][0]
+        h264 = src_out.with_name(src_out.stem + ".h264.mp4")
+        if not h264.is_file():
+            r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(src_out), "-an", "-c:v", "libx264", "-crf", str(int(cfg.get("transcode_crf", 18))), "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(h264)], capture_output=True, text=True)
+            if r.returncode != 0:
+                raise ReplicateError(f"upscaled, but the H.264 copy failed: {r.stderr[-300:]}")
+        res.update({"file": str(h264.relative_to(item)), "original": res["files"][0], "note": "use `file` (8-bit H.264) in the composition; `original` is the model's 10-bit HEVC, kept for provenance"})
     return res
 
 

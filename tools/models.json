@@ -104,7 +104,7 @@
         "price_unit": "started 5 seconds of output, by target resolution and fps (rates shown for 720p input; the page may price other inputs differently)",
         "official": true,
         "verified": "2026-11-06",
-        "note": "target_resolution 720p 1080p 4k, target_fps 15-60; output length equals input length. Output is HEVC 10-bit (yuv420p10le): transcode to H.264 8-bit before a composition uses it. 3 s of 720p to 1080p took 23 s"
+        "note": "target_resolution 720p 1080p 4k, target_fps 15-60; output length equals input length. Output is HEVC 10-bit (yuv420p10le); the tool writes an 8-bit H.264 copy (<name>-<target>.h264.mp4) for the composition and keeps the original. 3 s of 720p to 1080p took 23 s"
       },
       "bria/video-remove-background": {
         "usd_per_unit": 0.05,

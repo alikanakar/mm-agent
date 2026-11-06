@@ -267,7 +267,7 @@ def upscale_image(item: str, image: str, name: str, factor: str = "2x", kind_of_
 
 @mcp.tool()
 def upscale_video(item: str, video: str, name: str, target: str = "1080p", fps: int = 30, model: str = "", estimate_only: bool = False, project: str = "closemind") -> str:
-    """Upscale a clip to 720p, 1080p or 4k at 15 to 60 fps, writing work/video/<name>-<target>.<ext>. Priced per started 5 seconds of output by target and fps, so cut the clip to what the beat needs first and estimate_only=true before a long one. The model is the upscale-video task's in models.json; model= tries another listed one."""
+    """Upscale a clip to 720p, 1080p or 4k at 15 to 60 fps, writing work/video/<name>-<target>.h264.mp4 for the composition (the model's own 10-bit HEVC file is kept beside it as `original`). Priced per started 5 seconds of output by target and fps, so cut the clip to what the beat needs first and estimate_only=true before a long one. The model is the upscale-video task's in models.json; model= tries another listed one."""
     return _replicate(project, item, replicate_api.upscale_video, video=video, name=name, target=target, fps=fps, model=model, estimate_only=estimate_only)
 
 

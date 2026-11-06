@@ -217,6 +217,29 @@ def media_info(path: Path) -> dict:
     return {"seconds": round(float((d.get("format") or {}).get("duration") or 0), 3), "width": st.get("width"), "height": st.get("height"), "fps": round(float(num) / float(den or 1), 3) if float(den or 1) else 0}
 
 
+def _index_in_front(path: Path) -> bool:
+    """True when the mp4's index (moov) comes before its media data (mdat): the file can be streamed."""
+    import struct
+    with path.open("rb") as f:
+        pos, size = 0, path.stat().st_size
+        while pos + 8 <= size:
+            f.seek(pos)
+            head = f.read(16)
+            if len(head) < 8:
+                return False
+            n, kind = struct.unpack(">I4s", head[:8])
+            if n == 1 and len(head) >= 16:
+                n = struct.unpack(">Q", head[8:16])[0]
+            if kind == b"moov":
+                return True
+            if kind == b"mdat":
+                return False
+            if n < 8:
+                return False
+            pos += n
+    return False
+
+
 def _probe_url(url: str) -> dict:
     out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate:format=duration", "-of", "json", "-user_agent", "mm-agent/0.1 python-urllib/3.11", url], capture_output=True, text=True)
     if out.returncode != 0:
@@ -481,7 +504,7 @@ def remove_background_video(item: Path, cfg: dict, budget_usd: float, video: str
     else:
         local = _src(item, video, "video")
         info = media_info(local)
-        if local.suffix.lower() in (".mp4", ".mov", ".m4v"):
+        if local.suffix.lower() in (".mp4", ".mov", ".m4v") and not _index_in_front(local):
             fast = local.with_name(local.stem + ".faststart" + local.suffix)
             if not fast.is_file() or fast.stat().st_mtime < local.stat().st_mtime:
                 r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(local), "-c", "copy", "-movflags", "+faststart", str(fast)], capture_output=True, text=True)

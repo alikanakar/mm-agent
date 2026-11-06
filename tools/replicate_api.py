@@ -498,4 +498,17 @@ def remove_background_video(item: Path, cfg: dict, budget_usd: float, video: str
     inp = {"video_url": str(src), "background_color": background, "output_container_and_codec": container, "preserve_audio": bool(keep_audio)}
     res = run(item, cfg, budget_usd, f"{name}-cut", m, inp, kind="video", task="remove-bg-video", estimate_only=estimate_only, units=units)
     res.update({"model": m, "input": info})
+    if not estimate_only and res.get("files"):
+        cut = item / res["files"][0]
+        res["file"] = res["files"][0]
+        if cut.suffix.lower() == ".webm":
+            # the matte: the alpha alone, white where the subject is. For checking the edge, and as a mask or a filler
+            # in the composition. ffmpeg's default VP9 decoder drops alpha, so the clip is decoded with libvpx-vp9
+            matte = cut.with_name(cut.stem + ".matte.mp4")
+            if not matte.is_file():
+                r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-c:v", "libvpx-vp9", "-i", str(cut), "-vf", "alphaextract", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(matte)], capture_output=True, text=True)
+                if r.returncode != 0:
+                    res["matte_error"] = r.stderr[-200:]
+            if matte.is_file():
+                res["matte"] = str(matte.relative_to(item))
     return res

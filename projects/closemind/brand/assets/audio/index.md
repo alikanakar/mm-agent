@@ -1,0 +1,25 @@
+- foley/card-set.mp3 · 0.7 s · business essay, cinematic, ui · a card being set down on a hard surface, soft precise thud, close · from 0007-binance-6b-security-incident
+- foley/whoosh-air.mp3 · 0.6 s · business essay, cinematic, ui · quick soft airy whoosh passing left to right · from 0007-binance-6b-security-incident
+- foley/led-flicker.mp3 · 0.8 s · business essay, cinematic, ui · an LED display flickering on with a faint electric buzz, short · from 0007-binance-6b-security-incident
+- foley/clock-tick.mp3 · 0.5 s · business essay, cinematic, ui · a single precise clock tick, dry · from 0007-binance-6b-security-incident
+- foley/key-clicks.mp3 · 1.2 s · business essay, cinematic, ui · a few fast mechanical keyboard clicks in a quiet room · from 0007-binance-6b-security-incident
+- foley/data-stream.mp3 · 4.0 s · loop · business essay, cinematic, ui · a fast stream of tiny digital ticks and clicks, like data flowing, seamless loop · from 0007-binance-6b-security-incident
+- foley/freeze-clunk.mp3 · 1.0 s · business essay, cinematic, ui · a heavy metal bolt locking into place, single clunk with a short cold ring · from 0007-binance-6b-security-incident
+- foley/riser-tense.mp3 · 3.0 s · business essay, cinematic, ui · a tense rising synth swell building for three seconds · from 0007-binance-6b-security-incident
+- foley/impact-low.mp3 · 1.6 s · business essay, cinematic, ui · a deep low cinematic impact with a short rumble tail · from 0007-binance-6b-security-incident
+- foley/hum-room.mp3 · 6.0 s · loop · business essay, cinematic, ui · a low dark electrical room hum, seamless loop · from 0007-binance-6b-security-incident
+- foley/paper-slide.mp3 · 0.7 s · business essay, cinematic, ui · a sheet of paper sliding across a desk, soft · from 0007-binance-6b-security-incident
+- foley/ping-alert.mp3 · 0.6 s · business essay, cinematic, ui · a single soft digital alert ping, muted · from 0007-binance-6b-security-incident
+- music/cue-open.mp3 · 90.0 s · investigative pulse, tense, synth bass, ticking, strings · Investigative documentary pulse, opening: low synth bass pulse, ticking percussion, restle · from 0007-binance-6b-security-incident
+- music/cue-slow.mp3 · 180.0 s · investigative pulse, tense, synth bass, ticking, strings · Investigative documentary underscore, slow: sparse low synth drone, soft ticking far away, · from 0007-binance-6b-security-incident
+- music/cue-race.mp3 · 160.0 s · investigative pulse, tense, synth bass, ticking, strings · Investigative documentary pulse, the race: driving synth bass pulse, fast ticking percussi · from 0007-binance-6b-security-incident
+- music/sample-music-a-piano.mp3 · 10.0 s · sample, felt piano, sparse, calm, underscore · Sparse felt piano, slow, a few low notes with long gaps, soft room reverb, subtle vinyl cr · from 0009-alphabet-worst-day
+- music/sample-music-b-pulse.mp3 · 10.0 s · sample, pulse, tick, tense, minimal · Muted electronic pulse like a ticking clock, soft filtered kick at 92 bpm, a low sine bass · from 0009-alphabet-worst-day
+- music/sample-music-c-drone.mp3 · 10.0 s · sample, drone, cello, still, documentary · Low cello and synth drone, very slow swell, one minor chord resolving upward at the end, t · from 0009-alphabet-worst-day
+- music/sample-music-a-piano-2.mp3 · 10.0 s · sample, felt piano, solo, calm, underscore · Solo acoustic piano, clearly audible and up front, felt-dampened upright piano, slow simpl · from 0009-alphabet-worst-day
+- music/sample-music-d-piano-drive.mp3 · 10.0 s · sample, piano ostinato, driving, 112 bpm, explainer · Driving piano ostinato at 112 bpm, repeating eighth-note chords in a minor key, light elec · from 0009-alphabet-worst-day
+- music/sample-music-e-synth-pulse.mp3 · 10.0 s · sample, synth, pulse, 124 bpm, tech explainer · Upbeat electronic underscore at 124 bpm, pulsing synth bass in sixteenth notes, tight hi-h · from 0009-alphabet-worst-day
+- music/sample-music-f-strings-urgent.mp3 · 10.0 s · sample, pizzicato, urgent, 100 bpm, investigative · Urgent orchestral-electronic hybrid at 100 bpm, pizzicato strings and staccato cello riff  · from 0009-alphabet-worst-day
+- music/cue-drone.mp3 · 95.0 s · drone, cello, still, documentary, 95 s, direction C · Low cello and synth drone, very slow swell, heavy and still, tape hiss, no rhythm, no melo · from 0009-alphabet-worst-day
+- foley/print-pass.mp3 · 1.5 s · print, risograph, paper, mechanical · A risograph duplicator printing one sheet: a quick mechanical drum pass with a paper feed  · from 0009-alphabet-worst-day
+- foley/ink-stamp.mp3 · 1.0 s · stamp, thud, paper · A heavy rubber stamp hitting paper on a wooden desk once, dull thud with a short ink squel · from 0009-alphabet-worst-day

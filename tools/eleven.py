@@ -1,7 +1,7 @@
 """ElevenLabs calls for the mm-agent server: speech, transcription, music, sound effects.
 
 Config: projects/<project>/brand/models.json, key "elevenlabs". The API key is read from the
-environment or from the env_file named there; it is never printed or written anywhere.
+environment or from the repo's own .env (tools/envkeys.py); it is never printed or written anywhere.
 Every paid call appends one line to the item's work/receipts.jsonl and writes its file under
 work/audio/. A call whose text and settings match an earlier receipt with the file still on
 disk returns that file without calling the API.
@@ -20,6 +20,8 @@ import urllib.request
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+
+import envkeys
 
 API = "https://api.elevenlabs.io/v1"
 
@@ -41,15 +43,10 @@ def load_config(project_dir: Path) -> dict:
 
 def api_key(cfg: dict) -> str:
     name = cfg.get("api_key_env", "ELEVENLABS_API_KEY")
-    key = os.environ.get(name)
-    if not key and cfg.get("env_file"):
-        for line in Path(cfg["env_file"]).read_text(encoding="utf-8").splitlines():
-            if line.startswith(name + "="):
-                key = line.split("=", 1)[1].strip().strip("'\"")
-                break
-    if not key:
-        raise ElevenError(f"{name} not set and not found in env_file")
-    return key
+    try:
+        return envkeys.secret(name)
+    except KeyError as e:
+        raise ElevenError(str(e))
 
 
 def _now() -> str:

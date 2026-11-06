@@ -15,6 +15,7 @@ The prompt you are given outranks every file in this repo. When it contradicts a
 ## Where things are
 ```
 CLAUDE.md             this file
+.env                  the two secrets (ElevenLabs key, Replicate token), ignored by git; .env.example lists the names. Never print them.
 WORKFLOW.md           stages, gates, item folder, plan template, log lines
 skills/               one folder per skill, five kinds: craft-*, register-*, format-*, platform-*, check
 tools/server.py       the MCP server. The only file that defines tools. Implementation lives in the modules below.
@@ -28,19 +29,19 @@ tools/checks.py       check, motion, audio_profile (free, local)
 tools/stems.py        stems, loudness (ffmpeg from the audio plan, no video; free, local)
 tools/variety.py      variety_check on a shot list (free)
 tools/config.py       loads tools/models.json and the brand override
+tools/envkeys.py      reads a secret from the environment or the root .env; nothing outside the repo
 tools/research.py     source_check (free)
 tools/models.json     core config: providers, model ids, prices, limits, verified dates
 tools/remotion/       vendor library (remotion-ui): primitives, lib, hooks. Do not edit.
 tools/remotion/mm/    our shared library: primitives (one folder per register), lib, assets, README.md as the list of what is there
 projects/<name>/      one folder per brand
   CLAUDE.md           loads the brand files below
-  brand/              BRAND.md, claims.md, tokens.json, taste.md, models.json (voices, defaults, licence policy, paths)
+  brand/              BRAND.md, claims.md, tokens.json, taste.md, models.json (voices, defaults, licence policy, paths); tracked in git
   brand/assets/       brand files; audio/foley and audio/music are the sound library with its index
   characters/         character sheets that recur across items
   series/<name>/      one BIBLE.md per series
-  output/NNNN-slug/   one folder per item
-  ledger.sqlite       index of output/, rebuilt by tool, never edited
-  .env                secrets. Never print them.
+  output/NNNN-slug/   one folder per item; not in git
+  ledger.sqlite       index of output/, rebuilt by tool, never edited; not in git
 ```
 Default project: `projects/closemind/`.
 

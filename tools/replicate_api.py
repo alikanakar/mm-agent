@@ -1,6 +1,6 @@
 """Replicate calls for the mm-agent server: run any model, and a face-crop helper for character consistency.
 
-Config: projects/<project>/brand/models.json, key "replicate" (token env/env_file, per-model prices, limits).
+Config: projects/<project>/brand/models.json, key "replicate" (token from the environment or the root .env via tools/envkeys.py, per-model prices, limits).
 Every run appends a receipt to the item's work/receipts.jsonl and saves every output file under work/<kind>/.
 Outputs on replicate.delivery vanish after an hour, so they are downloaded immediately; local image inputs are
 sent as data URIs (under 1 MB) or uploaded through /v1/files.
@@ -19,6 +19,8 @@ import urllib.request
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+
+import envkeys
 
 API = "https://api.replicate.com/v1"
 DELIVERY_EXT = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "video/mp4": ".mp4", "audio/mpeg": ".mp3", "audio/wav": ".wav", "application/zip": ".zip"}
@@ -39,15 +41,10 @@ def load_config(project_dir: Path) -> dict:
 
 def token(cfg: dict) -> str:
     name = cfg.get("api_key_env", "REPLICATE_API_TOKEN")
-    key = os.environ.get(name)
-    if not key and cfg.get("env_file"):
-        for line in Path(cfg["env_file"]).read_text(encoding="utf-8").splitlines():
-            if line.startswith(name + "="):
-                key = line.split("=", 1)[1].strip().strip("'\"")
-                break
-    if not key:
-        raise ReplicateError(f"{name} not set and not found in env_file")
-    return key
+    try:
+        return envkeys.secret(name)
+    except KeyError as e:
+        raise ReplicateError(str(e))
 
 
 def _now() -> str:

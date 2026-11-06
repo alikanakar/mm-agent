@@ -2,5 +2,8 @@
 node_modules/
 __pycache__/
 .DS_Store
+.env
+projects/*/output/
+projects/*/ledger.sqlite
+projects/*/inbox/
 ledger.sqlite
-projects/

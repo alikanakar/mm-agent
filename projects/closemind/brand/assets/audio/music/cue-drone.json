@@ -1,0 +1,12 @@
+{
+ "name": "cue-drone",
+ "prompt": "Low cello and synth drone, very slow swell, heavy and still, tape hiss, no rhythm, no melody, documentary underscore. Starts almost silent and builds over the first 20 seconds, holds a dark minor chord with slow movement in the inner voices, a quiet rise around 60 seconds, then one minor chord resolving upward in the last 15 seconds and fading to silence",
+ "seconds": 95.0,
+ "loop": false,
+ "tags": "drone, cello, still, documentary, 95 s, direction C",
+ "model": "music_v2_5",
+ "file": "cue-drone.mp3",
+ "shelf": "music",
+ "from_item": "0009-alphabet-worst-day",
+ "saved_at": "2026-11-05T12:39:50Z"
+}

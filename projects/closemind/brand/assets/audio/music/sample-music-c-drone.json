@@ -1,0 +1,12 @@
+{
+ "name": "sample-music-c-drone",
+ "prompt": "Low cello and synth drone, very slow swell, one minor chord resolving upward at the end, tape hiss, no rhythm, no melody, heavy and still, documentary underscore",
+ "seconds": 10.0,
+ "loop": false,
+ "tags": "sample, drone, cello, still, documentary",
+ "model": "music_v2_5",
+ "file": "sample-music-c-drone.mp3",
+ "shelf": "music",
+ "from_item": "0009-alphabet-worst-day",
+ "saved_at": "2026-11-05T11:50:54Z"
+}

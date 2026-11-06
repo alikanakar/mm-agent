@@ -1,0 +1,12 @@
+{
+ "name": "sample-music-d-piano-drive",
+ "prompt": "Driving piano ostinato at 112 bpm, repeating eighth-note chords in a minor key, light electronic percussion with crisp hi-hats and a soft kick, a low synth bass following the chords, energetic but controlled, modern news explainer underscore, no melody lead, no vocals",
+ "seconds": 10.0,
+ "loop": false,
+ "tags": "sample, piano ostinato, driving, 112 bpm, explainer",
+ "model": "music_v2_5",
+ "file": "sample-music-d-piano-drive.mp3",
+ "shelf": "music",
+ "from_item": "0009-alphabet-worst-day",
+ "saved_at": "2026-11-05T12:14:37Z"
+}

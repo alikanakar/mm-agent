@@ -1,0 +1,12 @@
+{
+ "name": "sample-music-e-synth-pulse",
+ "prompt": "Upbeat electronic underscore at 124 bpm, pulsing synth bass in sixteenth notes, tight hi-hats and a punchy kick, bright arpeggiated synth in a minor key, sidechain pumping, clean and modern like a tech explainer video, no vocals, no melody lead",
+ "seconds": 10.0,
+ "loop": false,
+ "tags": "sample, synth, pulse, 124 bpm, tech explainer",
+ "model": "music_v2_5",
+ "file": "sample-music-e-synth-pulse.mp3",
+ "shelf": "music",
+ "from_item": "0009-alphabet-worst-day",
+ "saved_at": "2026-11-05T12:14:59Z"
+}

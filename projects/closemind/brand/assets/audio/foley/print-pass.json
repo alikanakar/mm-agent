@@ -1,0 +1,12 @@
+{
+ "name": "print-pass",
+ "prompt": "A risograph duplicator printing one sheet: a quick mechanical drum pass with a paper feed and a soft slap as the sheet lands, one pass, close-miked",
+ "seconds": 1.5,
+ "loop": false,
+ "tags": "print, risograph, paper, mechanical",
+ "model": "eleven_text_to_sound_v2",
+ "file": "print-pass.mp3",
+ "shelf": "foley",
+ "from_item": "0009-alphabet-worst-day",
+ "saved_at": "2026-11-05T12:39:52Z"
+}

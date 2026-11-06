@@ -1,0 +1,12 @@
+{
+ "name": "sample-music-b-pulse",
+ "prompt": "Muted electronic pulse like a ticking clock, soft filtered kick at 92 bpm, a low sine bass holding one note, faint high-pass synth plucks, tense and precise, minimal, no melody, underscore for a stock market explainer",
+ "seconds": 10.0,
+ "loop": false,
+ "tags": "sample, pulse, tick, tense, minimal",
+ "model": "music_v2_5",
+ "file": "sample-music-b-pulse.mp3",
+ "shelf": "music",
+ "from_item": "0009-alphabet-worst-day",
+ "saved_at": "2026-11-05T11:50:51Z"
+}

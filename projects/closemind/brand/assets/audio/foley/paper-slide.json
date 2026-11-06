@@ -1,0 +1,12 @@
+{
+ "name": "paper-slide",
+ "prompt": "a sheet of paper sliding across a desk, soft",
+ "seconds": 0.7,
+ "loop": false,
+ "tags": "business essay, cinematic, ui",
+ "model": "eleven_text_to_sound_v2",
+ "file": "paper-slide.mp3",
+ "shelf": "foley",
+ "from_item": "0007-binance-6b-security-incident",
+ "saved_at": "2026-10-30T20:41:31Z"
+}

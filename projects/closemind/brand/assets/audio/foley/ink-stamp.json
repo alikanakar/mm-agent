@@ -1,0 +1,12 @@
+{
+ "name": "ink-stamp",
+ "prompt": "A heavy rubber stamp hitting paper on a wooden desk once, dull thud with a short ink squelch",
+ "seconds": 1.0,
+ "loop": false,
+ "tags": "stamp, thud, paper",
+ "model": "eleven_text_to_sound_v2",
+ "file": "ink-stamp.mp3",
+ "shelf": "foley",
+ "from_item": "0009-alphabet-worst-day",
+ "saved_at": "2026-11-05T12:39:54Z"
+}

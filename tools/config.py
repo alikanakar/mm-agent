@@ -1,7 +1,7 @@
 """Two-layer configuration.
 
 tools/models.json is the core: providers, model ids, prices, limits, a verified date per model.
-projects/<brand>/brand/models.json is the brand's: voices by role, defaults, licence policy, paths, the .env file.
+projects/<brand>/brand/models.json is the brand's: voices by role, defaults, licence policy, paths. Secrets are not config: they live in the root .env (tools/envkeys.py).
 load(project_dir) returns core with the brand merged over it (dicts merge key by key, anything else is replaced).
 Adding a voice or a model is a config edit, never a code edit.
 """

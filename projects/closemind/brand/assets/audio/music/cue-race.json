@@ -1,0 +1,12 @@
+{
+ "name": "cue-race",
+ "prompt": "Investigative documentary pulse, the race: driving synth bass pulse, fast ticking percussion, urgent string ostinato that climbs, builds to a peak around two thirds in, then eases down, minor key, sits under narration",
+ "seconds": 160.0,
+ "loop": false,
+ "tags": "investigative pulse, tense, synth bass, ticking, strings",
+ "model": "music_v2_5",
+ "file": "cue-race.mp3",
+ "shelf": "music",
+ "from_item": "0007-binance-6b-security-incident",
+ "saved_at": "2026-10-30T20:42:08Z"
+}

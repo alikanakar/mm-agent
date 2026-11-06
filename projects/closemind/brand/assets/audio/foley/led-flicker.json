@@ -1,0 +1,12 @@
+{
+ "name": "led-flicker",
+ "prompt": "an LED display flickering on with a faint electric buzz, short",
+ "seconds": 0.8,
+ "loop": false,
+ "tags": "business essay, cinematic, ui",
+ "model": "eleven_text_to_sound_v2",
+ "file": "led-flicker.mp3",
+ "shelf": "foley",
+ "from_item": "0007-binance-6b-security-incident",
+ "saved_at": "2026-10-30T20:37:11Z"
+}

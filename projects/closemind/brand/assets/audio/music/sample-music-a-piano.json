@@ -1,0 +1,12 @@
+{
+ "name": "sample-music-a-piano",
+ "prompt": "Sparse felt piano, slow, a few low notes with long gaps, soft room reverb, subtle vinyl crackle and paper texture, melancholic but calm, no drums, no melody hook, cinematic underscore for a financial news explainer",
+ "seconds": 10.0,
+ "loop": false,
+ "tags": "sample, felt piano, sparse, calm, underscore",
+ "model": "music_v2_5",
+ "file": "sample-music-a-piano.mp3",
+ "shelf": "music",
+ "from_item": "0009-alphabet-worst-day",
+ "saved_at": "2026-11-05T11:50:47Z"
+}

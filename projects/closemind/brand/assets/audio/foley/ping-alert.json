@@ -1,0 +1,12 @@
+{
+ "name": "ping-alert",
+ "prompt": "a single soft digital alert ping, muted",
+ "seconds": 0.6,
+ "loop": false,
+ "tags": "business essay, cinematic, ui",
+ "model": "eleven_text_to_sound_v2",
+ "file": "ping-alert.mp3",
+ "shelf": "foley",
+ "from_item": "0007-binance-6b-security-incident",
+ "saved_at": "2026-10-30T20:41:32Z"
+}

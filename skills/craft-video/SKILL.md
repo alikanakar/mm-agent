@@ -24,4 +24,7 @@ An archive clip gives a beat a place. It is footage, not the point, so it has to
 
 ## Generated clips
 - Generated clips follow the people-and-marks tiers: invented people are fine, a real person, mark or product is never generated. A realistic clip of a real place or event is marked as generated in the credits and disclosed on the platform; stylised work is not.
+- An upscaled clip comes back in a format the composition may not play (10-bit HEVC); transcode it to 8-bit H.264 first and keep the original. Cut the clip to the beat before upscaling or cutting out: both are priced by the second.
+- A cutout clip with transparency needs a container that carries alpha (VP9 webm, ProRes mov). The paid cutout fetches its input from a public URL, so a clip over 1 MB needs a host.
+- The exact first and last frames of a clip come from the frame tool; video models that continue a shot start from them.
 - Generated clips are short and loop badly. Treat them as a still with motion: one beat, one use, a camera move over them, never a backdrop for a long beat.

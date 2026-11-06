@@ -13,6 +13,7 @@ import json
 import mimetypes
 import os
 import re
+import subprocess
 import time
 import urllib.error
 import urllib.request
@@ -107,7 +108,8 @@ def _req(key: str, method: str, url: str, body: bytes | None = None, headers: di
 
 
 def _file_input(key: str, path: Path) -> str:
-    """Local file -> data URI (<1 MB) or an uploaded file URL."""
+    """Local file -> data URI (<1 MB) or an uploaded file URL. The data URI carries the mime type, which video models need
+    to know the container; the files API's signed download URL carries no extension."""
     data = path.read_bytes()
     mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
     if len(data) < 1_000_000:
@@ -203,15 +205,35 @@ def task_model(cfg: dict, task: str, override: str = "") -> str:
     return m
 
 
-def run(item: Path, cfg: dict, budget_usd: float, name: str, model: str, input: dict, kind: str = "images", estimate_only: bool = False, task: str = "default") -> dict:
+def media_info(path: Path) -> dict:
+    """Seconds, width, height and fps of a clip or a still, from ffprobe."""
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate:format=duration", "-of", "json", str(path)], capture_output=True, text=True)
+    if out.returncode != 0:
+        raise ReplicateError(f"ffprobe failed on {path.name}")
+    d = json.loads(out.stdout)
+    st = (d.get("streams") or [{}])[0]
+    num, den = (str(st.get("r_frame_rate", "0/1")).split("/") + ["1"])[:2]
+    return {"seconds": round(float((d.get("format") or {}).get("duration") or 0), 3), "width": st.get("width"), "height": st.get("height"), "fps": round(float(num) / float(den or 1), 3) if float(den or 1) else 0}
+
+
+def _probe_url(url: str) -> dict:
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate:format=duration", "-of", "json", "-user_agent", "mm-agent/0.1 python-urllib/3.11", url], capture_output=True, text=True)
+    if out.returncode != 0:
+        raise ReplicateError(f"ffprobe could not read {url[:80]}")
+    d = json.loads(out.stdout); st = (d.get("streams") or [{}])[0]
+    num, den = (str(st.get("r_frame_rate", "0/1")).split("/") + ["1"])[:2]
+    return {"seconds": round(float((d.get("format") or {}).get("duration") or 0), 3), "width": st.get("width"), "height": st.get("height"), "fps": round(float(num) / float(den or 1), 3) if float(den or 1) else 0}
+
+
+def run(item: Path, cfg: dict, budget_usd: float, name: str, model: str, input: dict, kind: str = "images", estimate_only: bool = False, task: str = "default", units: float = 1.0, usd_override: float | None = None) -> dict:
     mc = cfg.get("models", {}).get(model)
     if not mc:
-        raise ReplicateError(f"{model} is not in models.json replicate.models; add it with usd_per_run before use")
-    usd = float(mc["usd_per_run"])
+        raise ReplicateError(f"{model} is not in models.json replicate.models; add it with its price before use")
+    usd = round(float(mc.get("usd_per_unit", mc.get("usd_per_run", 0))) * float(units), 4) if usd_override is None else round(float(usd_override), 4)
     name = _safe(name)
     h = hashlib.sha256(json.dumps([model, input], sort_keys=True).encode()).hexdigest()
     if estimate_only:
-        return {"estimate_usd": usd, "cached": _cached(item, h) is not None}
+        return {"estimate_usd": usd, "model": model, "cached": _cached(item, h) is not None}
     cached = _cached(item, h)
     if cached:
         return {"files": [str(p.relative_to(item)) for p in cached], "usd": 0, "cached": True}
@@ -336,3 +358,107 @@ def model_info(cfg: dict, model: str, refresh: bool = False) -> dict:
     return {"model": model, "description": (data.get("description") or "")[:300], "latest_version": ver.get("id"), "run_count": data.get("run_count"),
             "inputs": inputs, "required": inp.get("required", []), "output": schema.get("Output", {}), "in_config": listed,
             "config": cfg.get("models", {}).get(model) if listed else None, "tasks": tasks, "cached": from_cache}
+
+
+# ---------- task tools: the agent says what it wants, the mapping holds the model's names ----------
+
+def _src(item: Path, rel: str, what: str) -> Path:
+    p = (item / rel) if (item / rel).is_file() else Path(rel)
+    if not p.is_file():
+        raise ReplicateError(f"no such {what}: {rel}")
+    return p
+
+
+def remove_background_paid(item: Path, cfg: dict, budget_usd: float, image: str, name: str, model: str = "", estimate_only: bool = False) -> dict:
+    src = _src(item, image, "image")
+    m = task_model(cfg, "remove-bg-image", model)
+    inp = {"image": str(src), "preserve_alpha": True} if m.startswith("bria/") else {"image": str(src)}
+    res = run(item, cfg, budget_usd, f"{name}-fg", m, inp, kind="images", task="remove-bg-image", estimate_only=estimate_only)
+    res["model"] = m
+    return res
+
+
+def generate_background(item: Path, cfg: dict, budget_usd: float, image: str, name: str, prompt: str = "", reference: str = "", negative: str = "", seed: int | None = None, keep_size: bool = True, model: str = "", estimate_only: bool = False) -> dict:
+    """A new background behind the subject of `image`, from a prompt or a reference picture."""
+    src = _src(item, image, "image")
+    if not prompt and not reference:
+        raise ReplicateError("generate_background needs a prompt or a reference image")
+    m = task_model(cfg, "generate-bg", model)
+    inp: dict = {"image": str(src), "original_quality": bool(keep_size), "refine_prompt": True}
+    if prompt:
+        inp["bg_prompt"] = prompt
+    if reference:
+        inp["ref_image_file"] = str(_src(item, reference, "reference image"))
+    if negative:
+        inp["negative_prompt"] = negative
+    if seed is not None:
+        inp["seed"] = int(seed)
+    res = run(item, cfg, budget_usd, f"{name}-bg", m, inp, kind="images", task="generate-bg", estimate_only=estimate_only)
+    res["model"] = m
+    return res
+
+
+def upscale_image(item: Path, cfg: dict, budget_usd: float, image: str, name: str, factor: str = "2x", kind_of_picture: str = "photo", output_format: str = "png", model: str = "", estimate_only: bool = False) -> dict:
+    """Upscale a still. factor 2x, 4x or 6x. kind_of_picture: photo, small (low-resolution input), drawn (CGI), detail (high fidelity), text."""
+    src = _src(item, image, "image")
+    m = task_model(cfg, "upscale-image", model)
+    info = media_info(src)
+    f = {"2x": 2, "4x": 4, "6x": 6}.get(factor)
+    if not f:
+        raise ReplicateError("factor must be 2x, 4x or 6x")
+    out_mp = (info["width"] or 0) * (info["height"] or 0) * f * f / 1e6
+    units = max(1, -(-out_mp // 24))  # started 24 MP blocks
+    enhance = {"photo": "Standard V2", "small": "Low Resolution V2", "drawn": "CGI", "detail": "High Fidelity V2", "text": "Text Refine"}.get(kind_of_picture)
+    if not enhance:
+        raise ReplicateError("kind_of_picture must be photo, small, drawn, detail or text")
+    inp = {"image": str(src), "enhance_model": enhance, "upscale_factor": factor, "output_format": output_format, "face_enhancement": False}
+    res = run(item, cfg, budget_usd, f"{name}-{factor}", m, inp, kind="images", task="upscale-image", estimate_only=estimate_only, units=units)
+    res.update({"model": m, "output_megapixels": round(out_mp, 1), "expected_size": [int((info["width"] or 0) * f), int((info["height"] or 0) * f)]})
+    return res
+
+
+def upscale_video(item: Path, cfg: dict, budget_usd: float, video: str, name: str, target: str = "1080p", fps: int = 30, model: str = "", estimate_only: bool = False) -> dict:
+    """Upscale a clip to 720p, 1080p or 4k at 15-60 fps. Priced per started 5 seconds by target and fps."""
+    src = _src(item, video, "video")
+    m = task_model(cfg, "upscale-video", model)
+    mc = cfg.get("models", {}).get(m, {})
+    info = media_info(src)
+    target = target.lower()
+    if target not in ("720p", "1080p", "4k"):
+        raise ReplicateError("target must be 720p, 1080p or 4k")
+    if not 15 <= int(fps) <= 60:
+        raise ReplicateError("fps must be 15 to 60")
+    table = mc.get("usd_per_5s", {})
+    rate = table.get(f"{target}/{60 if int(fps) > 30 else 30}")
+    if rate is None:
+        raise ReplicateError(f"no price for {target}/{fps} in models.json {m} usd_per_5s")
+    blocks = max(1, -(-info["seconds"] // 5))
+    usd = round(rate * blocks, 4)
+    inp = {"video": str(src), "target_resolution": target, "target_fps": int(fps)}
+    res = run(item, cfg, budget_usd, f"{name}-{target}", m, inp, kind="video", task="upscale-video", estimate_only=estimate_only, usd_override=usd)
+    res.update({"model": m, "input": info, "blocks_of_5s": int(blocks)})
+    return res
+
+
+def remove_background_video(item: Path, cfg: dict, budget_usd: float, video: str, name: str, background: str = "Transparent", container: str = "webm_vp9", keep_audio: bool = False, model: str = "", estimate_only: bool = False) -> dict:
+    """Cut the subject out of a clip. Transparent needs webm_vp9, mov_proresks, mkv_vp9 or gif. Priced per second of output."""
+    # this model's host fetches the clip itself, so it needs a public URL with the file's extension; Replicate's own file
+    # store is not public. A local file is sent as a data URI (under 1 MB) and otherwise refused with that explanation.
+    if video.startswith(("http://", "https://")):
+        src = video
+        info = _probe_url(video)
+    else:
+        src = _src(item, video, "video")
+        if src.stat().st_size >= 1_000_000:
+            raise ReplicateError("this model needs a public URL for clips of 1 MB or more (its host fetches the file itself and Replicate's upload store is not public); pass a public https URL with the file's extension, or shrink the clip")
+        info = media_info(src)
+    m = task_model(cfg, "remove-bg-video", model)
+    if info["seconds"] > 60:
+        raise ReplicateError("the model takes clips up to 60 s; cut first")
+    if background == "Transparent" and container not in ("webm_vp9", "mov_proresks", "mkv_vp9", "gif"):
+        raise ReplicateError("a transparent background needs webm_vp9, mov_proresks, mkv_vp9 or gif")
+    units = max(1, -(-info["seconds"] // 1))
+    inp = {"video_url": str(src), "background_color": background, "output_container_and_codec": container, "preserve_audio": bool(keep_audio)}
+    res = run(item, cfg, budget_usd, f"{name}-cut", m, inp, kind="video", task="remove-bg-video", estimate_only=estimate_only, units=units)
+    res.update({"model": m, "input": info})
+    return res

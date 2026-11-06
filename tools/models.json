@@ -68,8 +68,50 @@
         "usd_per_run": 0.002,
         "official": false,
         "verified": null,
-        "note": "returned no visible result on 2026-10-29; test on one sample before relying on it",
+        "note": "the earlier remove-bg-image model; returned no visible result on 2026-10-29. Kept listed for model= experiments",
         "price_unit": "run"
+      },
+      "bria/remove-background": {
+        "usd_per_unit": 0.018,
+        "price_unit": "output image",
+        "official": true,
+        "verified": "2026-11-06",
+        "note": "RMBG 2.0, 256-level alpha, licensed data. Clean edge, drops the shadow. Output is at most 1024 px wide whatever the input (1920 in, 1024 out on the test): cut first, upscale after"
+      },
+      "bria/generate-background": {
+        "usd_per_unit": 0.04,
+        "price_unit": "output image",
+        "official": true,
+        "verified": "2026-11-06",
+        "note": "new background behind the subject from bg_prompt or a reference image. Output came back 1024 px wide on the test even with original_quality true; the model may add objects near the subject, look at it. refine_prompt rewrites the prompt; seed for repeatability"
+      },
+      "topazlabs/image-upscale": {
+        "usd_per_unit": 0.05,
+        "price_unit": "started 24 output megapixels (0.05 up to 24 MP, 0.10 up to 48, 0.15 up to 60, 0.20 up to 96; the page lists larger)",
+        "official": true,
+        "verified": "2026-11-06",
+        "note": "enhance_model: Standard V2 general, Low Resolution V2 for small inputs, CGI for drawn art, High Fidelity V2 keeps detail, Text Refine for text; upscale_factor 2x 4x 6x; face enhancement off (no faces in our pictures). 2x of 1920x1280 took 14 s, text on screen visibly sharper"
+      },
+      "topazlabs/video-upscale": {
+        "usd_per_5s": {
+          "720p/30": 0.027,
+          "720p/60": 0.053,
+          "1080p/30": 0.093,
+          "1080p/60": 0.187,
+          "4k/30": 0.373,
+          "4k/60": 0.747
+        },
+        "price_unit": "started 5 seconds of output, by target resolution and fps (rates shown for 720p input; the page may price other inputs differently)",
+        "official": true,
+        "verified": "2026-11-06",
+        "note": "target_resolution 720p 1080p 4k, target_fps 15-60; output length equals input length. Output is HEVC 10-bit (yuv420p10le): transcode to H.264 8-bit before a composition uses it. 3 s of 720p to 1080p took 23 s"
+      },
+      "bria/video-remove-background": {
+        "usd_per_unit": 0.05,
+        "price_unit": "second of output video",
+        "official": true,
+        "verified": "2026-11-06",
+        "note": "needs a PUBLIC https URL with the file's extension: Bria's own host fetches it, and Replicate's upload store is not public (415). A local clip under 1 MB goes as a data URI; larger ones need a public host. Max 60 s and 16000 px; transparency needs webm_vp9, mov_proresks, mkv_vp9 or gif; background_color names only. Output keeps the input's size and fps"
       }
     },
     "caps": {
@@ -77,13 +119,21 @@
       "default": 0.5,
       "image": 0.5,
       "face-mask": 0.01,
-      "remove-bg-image": 0.05
+      "remove-bg-image": 0.05,
+      "generate-bg": 0.2,
+      "upscale-image": 0.3,
+      "upscale-video": 1.0,
+      "remove-bg-video": 1.0
     },
     "tasks": {
       "_about": "task name -> the model that does it. A task tool reads its model here; swapping a model is one line. Named after what the plan needs, not after models.",
       "image": "google/nano-banana-2",
       "face-mask": "chigozienri/mediapipe-face",
-      "remove-bg-image": "851-labs/background-remover"
+      "remove-bg-image": "bria/remove-background",
+      "generate-bg": "bria/generate-background",
+      "upscale-image": "topazlabs/image-upscale",
+      "upscale-video": "topazlabs/video-upscale",
+      "remove-bg-video": "bria/video-remove-background"
     }
   },
   "commons": {
@@ -116,5 +166,9 @@
     "_about": "local image tools (free).",
     "rembg_model": "u2net",
     "rembg_note": "weights download on first use to ~/.u2net (about 170 MB); alpha matting off by default"
+  },
+  "video": {
+    "_about": "local video tools (free): frames from a clip for continuation and for looking.",
+    "frame_format": "png"
   }
 }

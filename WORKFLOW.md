@@ -64,7 +64,8 @@ copy/          the words, one file per platform
 work/          scene/ the composition (Remotion source); public/ links to brand assets, audio, images, stock, frames;
                audio/ speech, music, sfx and their words files; images/ generated and working copies;
                stock/ archive files with sidecars and sources.md; segments/ one file per beat per version, with a manifest;
-               stems/ the soundtrack per version, built from the plan: voice, music, sfx, ambience, mix; receipts.jsonl every paid call; notes.md
+               stems/ the soundtrack per version, built from the plan: voice, music, sfx, ambience, mix; video/ clips a tool made (upscaled, cut out); frames/ frames taken from clips;
+               receipts.jsonl every paid call; notes.md
 checks/        report.md, one section per version; the loudness chart per version
 renders/       every version shown to the human as <name>.vN.<ext>; the approved one copied to <name>.<ext>
 results/       what the human drops in after posting

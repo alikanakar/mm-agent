@@ -31,11 +31,12 @@ import research
 import stems as stems_mod
 import stock
 import variety
+import video as video_mod
 
 ROOT = Path(__file__).resolve().parent.parent
 envkeys.load()  # the repo's .env into the environment, once; tools then read os.environ
 PROJECTS = ROOT / "projects"
-SUBDIRS = ["copy", "work", "checks", "results", "renders", "work/scene", "work/public", "work/audio", "work/images", "work/stock"]
+SUBDIRS = ["copy", "work", "checks", "results", "renders", "work/scene", "work/public", "work/audio", "work/images", "work/stock", "work/video", "work/frames"]
 PUBLIC_LINKS = {"audio": "../audio", "images": "../images", "stock": "../stock", "frames": "../frames"}
 PLAN_HEADINGS = ["Brief", "Goal", "Audience", "Concept", "Research", "Script", "Shot list", "Assets", "Characters", "Choices for you", "Acceptance criteria", "Budget", "Open questions"]
 GATES = {"gate1", "gate2", "posted"}
@@ -253,6 +254,36 @@ def face_crop(item: str, image: str, name: str, pad: float = 0.35, model: str = 
 
 
 @mcp.tool()
+def generate_background(item: str, image: str, name: str, prompt: str = "", reference: str = "", negative: str = "", seed: int = -1, keep_size: bool = True, model: str = "", estimate_only: bool = False, project: str = "closemind") -> str:
+    """Put a new background behind the subject of a still, from a prompt or a reference picture (one of the two), writing work/images/<name>-bg.<ext>. Paid per output image, cached. keep_size=true keeps the input size, else the output is about 1 MP. The subject is cut out by the model; give it a picture with a clear subject. The model is the generate-bg task's in models.json; model= tries another listed one. estimate_only=true shows the cost."""
+    return _replicate(project, item, replicate_api.generate_background, image=image, name=name, prompt=prompt, reference=reference, negative=negative, seed=(None if seed < 0 else seed), keep_size=keep_size, model=model, estimate_only=estimate_only)
+
+
+@mcp.tool()
+def upscale_image(item: str, image: str, name: str, factor: str = "2x", kind_of_picture: str = "photo", output_format: str = "png", model: str = "", estimate_only: bool = False, project: str = "closemind") -> str:
+    """Upscale a still by 2x, 4x or 6x, writing work/images/<name>-<factor>.<ext>. kind_of_picture picks the enhancer: photo (general), small (a low-resolution input), drawn (digital art), detail (keeps fine detail), text. Priced per started 24 output megapixels; the result reports the expected size and megapixels. Upscale last, after trim and cutout. The model is the upscale-image task's in models.json; model= tries another listed one. estimate_only=true shows the cost."""
+    return _replicate(project, item, replicate_api.upscale_image, image=image, name=name, factor=factor, kind_of_picture=kind_of_picture, output_format=output_format, model=model, estimate_only=estimate_only)
+
+
+@mcp.tool()
+def upscale_video(item: str, video: str, name: str, target: str = "1080p", fps: int = 30, model: str = "", estimate_only: bool = False, project: str = "closemind") -> str:
+    """Upscale a clip to 720p, 1080p or 4k at 15 to 60 fps, writing work/video/<name>-<target>.<ext>. Priced per started 5 seconds of output by target and fps, so cut the clip to what the beat needs first and estimate_only=true before a long one. The model is the upscale-video task's in models.json; model= tries another listed one."""
+    return _replicate(project, item, replicate_api.upscale_video, video=video, name=name, target=target, fps=fps, model=model, estimate_only=estimate_only)
+
+
+@mcp.tool()
+def remove_background_video(item: str, video: str, name: str, background: str = "Transparent", container: str = "webm_vp9", keep_audio: bool = False, model: str = "", estimate_only: bool = False, project: str = "closemind") -> str:
+    """Cut the subject out of a clip, writing work/video/<name>-cut.<ext>. background: Transparent (needs container webm_vp9, mov_proresks, mkv_vp9 or gif) or a colour name. Clips up to 60 s; priced per second of output, so cut to the beat first and estimate_only=true before a long one. The model is the remove-bg-video task's in models.json; model= tries another listed one."""
+    return _replicate(project, item, replicate_api.remove_background_video, video=video, name=name, background=background, container=container, keep_audio=keep_audio, model=model, estimate_only=estimate_only)
+
+
+@mcp.tool()
+def video_frames(item: str, video: str, name: str = "", which: str = "first,last", at: str = "", project: str = "closemind") -> str:
+    """Frames out of a clip under work/frames/ (free, local): which="first,last" writes <name>-first.png and <name>-last.png, the exact first and last frames, for video models that continue a shot from a frame; at="1.5,4" adds frames at those seconds for looking. Returns the clip's seconds, size, fps and the frame paths."""
+    return _local(project, item, lambda folder, **kw: video_mod.frames(folder, **kw), video=video, name=name, which=which, at=at)
+
+
+@mcp.tool()
 def replicate_model_info(model: str, refresh: bool = False, project: str = "closemind") -> str:
     """What a Replicate model takes and gives, read from its own schema: every input with type, default, choices, range and description, the required ones, the output shape, plus whether it is listed in models.json and which tasks point at it. Cached; refresh=true fetches again. Read this before writing a call or a task mapping for a model. Free."""
     try:
@@ -262,8 +293,8 @@ def replicate_model_info(model: str, refresh: bool = False, project: str = "clos
 
 
 @mcp.tool()
-def remove_background(item: str, image: str, name: str = "", engine: str = "local", model: str = "", project: str = "closemind") -> str:
-    """Cut the subject out of a still, writing work/images/<name>-fg.png with transparency (name defaults to the image's stem). engine="local": rembg on this machine, free, the default; the first run downloads its weights. engine="replicate": the remove-bg-image task's model in models.json (model= tries another listed one), paid, cached. Returns the file and the share of the frame the subject covers; near 0 or near 100 means the cut failed, look at the file either way. Works best on a subject with a clean edge against a plain background."""
+def remove_background(item: str, image: str, name: str = "", engine: str = "local", model: str = "", estimate_only: bool = False, project: str = "closemind") -> str:
+    """Cut the subject out of a still, writing work/images/<name>-fg.png with transparency (name defaults to the image's stem). engine="local": rembg on this machine, free, the default; the first run downloads its weights. engine="replicate": the remove-bg-image task's model in models.json (model= tries another listed one), paid per image, cached, with 256-level edges; estimate_only=true shows the cost. Returns the file and the share of the frame the subject covers; near 0 or near 100 means the cut failed, look at the file either way. Works best on a subject with a clean edge against a plain background."""
     try:
         folder = _item_folder(item, project)
         src = (folder / image) if (folder / image).is_file() else Path(image)
@@ -278,9 +309,8 @@ def remove_background(item: str, image: str, name: str = "", engine: str = "loca
             res["file"] = str(out.relative_to(folder)); res["usd"] = 0; res["engine"] = "local"
             return json.dumps(res, ensure_ascii=False)
         cfg = replicate_api.load_config(_project(project))
-        m = replicate_api.task_model(cfg, "remove-bg-image", model)
-        res = replicate_api.run(folder, cfg, _budget(folder), f"{stem}-fg", m, {"image": str(src)}, kind="images", task="remove-bg-image")
-        res["engine"] = m
+        res = replicate_api.remove_background_paid(folder, cfg, _budget(folder), str(src), stem, model=model, estimate_only=estimate_only)
+        res["engine"] = res.get("model")
         return json.dumps(res, ensure_ascii=False)
     except (ValueError, replicate_api.ReplicateError, images.ImageError, KeyError, OSError, ImportError) as e:
         return f"error: {e}"
@@ -310,7 +340,7 @@ def _local(project: str, item: str, fn, **kw) -> str:
     try:
         folder = _item_folder(item, project)
         return json.dumps(fn(folder, **kw), ensure_ascii=False)
-    except (ValueError, KeyError, OSError, render_mod.RenderError, checks.CheckError, images.ImageError, stems_mod.StemsError) as e:
+    except (ValueError, KeyError, OSError, render_mod.RenderError, checks.CheckError, images.ImageError, stems_mod.StemsError, video_mod.VideoError) as e:
         return f"error: {e}"
 
 

@@ -273,7 +273,7 @@ def upscale_video(item: str, video: str, name: str, target: str = "1080p", fps: 
 
 @mcp.tool()
 def remove_background_video(item: str, video: str, name: str, background: str = "Transparent", container: str = "webm_vp9", keep_audio: bool = False, model: str = "", estimate_only: bool = False, project: str = "closemind") -> str:
-    """Cut the subject out of a clip, writing work/video/<name>-cut.<ext>. video: a clip under the item (uploaded to Replicate's file store for the call) or a public https URL. background: Transparent (needs container webm_vp9, mov_proresks, mkv_vp9 or gif) or a colour name. Clips up to 60 s; priced per second of output, so cut to the beat first and estimate_only=true before a long one. The model is the remove-bg-video task's in models.json; model= tries another listed one."""
+    """Cut the subject out of a clip, writing work/video/<name>-cut.<ext>. video: a clip under the item (an mp4 is remuxed with its index in front, then uploaded to Replicate's file store for the call) or a public https URL. background: Transparent (needs container webm_vp9, mov_proresks, mkv_vp9 or gif) or a colour name. Clips up to 60 s; priced per second of output, so cut to the beat first and estimate_only=true before a long one. The model is the remove-bg-video task's in models.json; model= tries another listed one."""
     return _replicate(project, item, replicate_api.remove_background_video, video=video, name=name, background=background, container=container, keep_audio=keep_audio, model=model, estimate_only=estimate_only)
 
 

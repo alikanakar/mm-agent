@@ -473,14 +473,21 @@ def upscale_video(item: Path, cfg: dict, budget_usd: float, video: str, name: st
 def remove_background_video(item: Path, cfg: dict, budget_usd: float, video: str, name: str, background: str = "Transparent", container: str = "webm_vp9", keep_audio: bool = False, model: str = "", estimate_only: bool = False) -> dict:
     """Cut the subject out of a clip. Transparent needs webm_vp9, mov_proresks, mkv_vp9 or gif. Priced per second of output."""
     # video_url wants a URL: a data URI is refused. A local clip is uploaded to Replicate's file store and passed as that
-    # URL, which the model accepts (tested 6 Nov with a VP9 webm). One H.264 mp4 written by ffmpeg was refused as
-    # "format not supported" through the same path; the cause is open, see the model note.
+    # URL. The model's host streams the file, so an mp4/mov whose index sits at the end is refused as "format not
+    # supported"; a stream-copy remux with the index in front fixes it (tested 6 Nov), so that is done first.
     if video.startswith(("http://", "https://")):
         src = video
         info = _probe_url(video)
     else:
         local = _src(item, video, "video")
         info = media_info(local)
+        if local.suffix.lower() in (".mp4", ".mov", ".m4v"):
+            fast = local.with_name(local.stem + ".faststart" + local.suffix)
+            if not fast.is_file() or fast.stat().st_mtime < local.stat().st_mtime:
+                r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(local), "-c", "copy", "-movflags", "+faststart", str(fast)], capture_output=True, text=True)
+                if r.returncode != 0:
+                    raise ReplicateError(f"could not remux {local.name} with the index in front: {r.stderr[-200:]}")
+            local = fast
         src = _file_input(token_cached(), local, force_upload=True)
     m = task_model(cfg, "remove-bg-video", model)
     if info["seconds"] > 60:

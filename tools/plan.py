@@ -2,7 +2,8 @@
 is the item's contract; tools read it for what the human approved. A key in the latest plan.vN.md wins over plan.md.
 Keys tools read today: budget_usd, samples_budget_usd, voice (a key of tts.voices in the brand's models.json, or a voice id),
 scene (the composition's entry file under the item, for the render, stems and variety tools when a call names none),
-clock (what sets the piece's length: voice, music, length, footage or screen-text; read by the agent, not by a tool yet).
+clock (what sets the piece's length: voice, music, length, footage or screen-text; read by the agent, not by a tool yet),
+cap_<task> (raises the sanity cap for one task on this item, approved with the budget at Gate 1; read by the guards).
 """
 from __future__ import annotations
 
@@ -30,3 +31,12 @@ def setting(item: Path, key: str, default: str = "") -> str:
         if v:
             return v
     return frontmatter(item / "plan.md").get(key) or default
+
+
+def cap(item: Path, cfg: dict, task: str) -> float:
+    """The per-call sanity cap for a task: the plan header's cap_<task> wins, then the provider's caps[task], then caps.default."""
+    v = setting(item, f"cap_{task.replace('-', '_')}") or setting(item, f"cap_{task}")
+    if v:
+        return float(v)
+    caps = cfg.get("caps", {})
+    return float(caps.get(task, caps.get("default", 0.25)))

@@ -54,6 +54,13 @@ Default project: `projects/closemind/`.
 - The plan may propose a register or a format that does not exist yet when the idea needs it.
 - Register kits are a floor, not a ceiling. Use a kit only when the plan chose that register. A new register starts from scratch or from a fork. Forking a kit into the item and changing it is always allowed.
 
+## Where instructions live
+- **The docstring** of a tool in `server.py` is the contract the agent sees: what goes in, what comes out, what it costs, that it caches, when to use it. Never a model name.
+- **The config entry** is what the tool reads: the model behind a task (`replicate.tasks`), price and its unit, defaults, limits, verified date, quirks. Swapping a model is one line there.
+- **The craft skill** is the method: when, in what order, what to look at. No model names.
+- **A dedicated skill** only for an operation with a method of its own (video generation, character consistency). An operator like upscaling or background removal gets a task tool and a line in a craft, not a skill.
+- **A task tool** (`face_crop`, `remove_background`) over the generic runner for anything used more than once. `replicate_model_info` reads a model's real inputs from the source before a mapping is written.
+
 ## Config
 - Two layers. `tools/models.json` is the core: providers, models, prices, limits, a verified date per model. `brand/models.json` holds the brand's: voices by role with a register, defaults, licence policy, library paths. Brand overrides core.
 - Adding a voice or a model is a config edit, never a code edit.
@@ -71,6 +78,7 @@ Default project: `projects/closemind/`.
 - Before Gate 1 you may spend only `samples_budget_usd` (default 0.15), on samples: two or three sentences of speech, ten seconds of music, two or three images. List every sample in the plan with its cost.
 - A paid call over 0.10 is preceded by a sample, unless the human already chose from samples for this item.
 - Estimate first when the cost is not obvious. Answer cost questions from `ledger_query`, not from memory.
+- Three limits, in rank. The item's budget is the boss: `budget_usd` after Gate 1, `samples_budget_usd` before. A per-task sanity cap (`caps` in `models.json`) is a tripwire for a mistaken call; the plan header can raise one for an item with `cap_<task>`, approved at Gate 1 with the budget. The sample rule above is the third and is a habit, not a tool limit.
 - Every generated sound is saved to the brand's sound library with its sidecar. Reusing one is listed in the plan.
 
 ## Licences

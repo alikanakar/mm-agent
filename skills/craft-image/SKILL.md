@@ -27,3 +27,7 @@ A still is a picture the camera moves over. It can come from the archive, from g
 - Generated stills follow the same tiers. Invented people are fine; a real, identifiable person, a real mark or a real product is never generated.
 - A realistic generated picture of a real place or event is marked as generated in the credits, and the platform's synthetic-content disclosure is set when posting. Stylised work needs neither.
 - Generated pictures are looked at the same way: borders trimmed, text in the picture read (it is usually wrong), hands and signs checked.
+
+## Operators
+- A cutout (background removal) works on a subject with a clean edge against a plain background; generate the picture that way when a cutout is the goal. Look at the edge at full size: hair, glass and thin parts are where it fails. The local engine is free; the paid one is for when the local edge is not good enough.
+- Order of operations: generate, trim, cut out, then upscale last, so every step before it works on the smaller file.

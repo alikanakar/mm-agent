@@ -1,10 +1,7 @@
 {
-  "_about": "Core model config. Providers, model ids, prices, limits and a verified date per model. The brand file overrides any key.",
+  "_about": "Core model config. Providers, model ids, prices with their unit, limits, a verified date per model, and per task: the model behind it (replicate.tasks) and the sanity cap per call (caps). The brand file overrides any key; the plan header overrides a cap for one item (cap_<task>).",
   "elevenlabs": {
     "api_key_env": "ELEVENLABS_API_KEY",
-    "limits": {
-      "max_usd_per_call": 0.5
-    },
     "tts": {
       "model_id": "eleven_v4_turbo",
       "verified": "2026-10-28",
@@ -30,8 +27,9 @@
       "model_id": "music_v2_5",
       "verified": "2026-10-29",
       "output_format": "mp3_44100_128",
-      "max_length_ms": 200000,
-      "usd_per_minute": 0.15
+      "max_length_ms": 600000,
+      "usd_per_minute": 0.15,
+      "note": "length is bounded by the model's documented range, not by money; the cap does that. Verified at 185 s; longer untested"
     },
     "sfx": {
       "model_id": "eleven_text_to_sound_v2",
@@ -39,32 +37,53 @@
       "output_format": "mp3_44100_128",
       "max_seconds": 10,
       "usd_per_minute": 0.12
+    },
+    "caps": {
+      "_about": "sanity cap per call in USD, by task; a tripwire for a mistaken call, not a budget. The plan header can raise one for an item with cap_<task>; the budget is the boss.",
+      "default": 0.5,
+      "tts": 0.25,
+      "stt": 0.5,
+      "music": 1.0,
+      "sfx": 0.1
     }
   },
   "replicate": {
     "api_key_env": "REPLICATE_API_TOKEN",
-    "limits": {
-      "max_usd_per_call": 0.5
-    },
     "models": {
       "google/nano-banana-2": {
         "usd_per_run": 0.1,
         "official": true,
         "verified": "2026-10-28",
-        "note": "image generation; 2K; up to 14 reference images; adds paper margins when the prompt mentions panels or paper, trim after"
+        "note": "image generation; 2K; up to 14 reference images; adds paper margins when the prompt mentions panels or paper, trim after",
+        "price_unit": "run"
       },
       "chigozienri/mediapipe-face": {
         "usd_per_run": 0.00022,
         "official": false,
         "verified": "2026-10-28",
-        "note": "face mask for cropping references; finds no cartoon faces"
+        "note": "face mask for cropping references; finds no cartoon faces",
+        "price_unit": "run"
       },
       "851-labs/background-remover": {
         "usd_per_run": 0.002,
         "official": false,
         "verified": null,
-        "note": "returned no visible result on 2026-10-29; test on one sample before relying on it"
+        "note": "returned no visible result on 2026-10-29; test on one sample before relying on it",
+        "price_unit": "run"
       }
+    },
+    "caps": {
+      "_about": "sanity cap per call in USD, by task (or 'default' for the generic runner). Raised per item in the plan header with cap_<task>.",
+      "default": 0.5,
+      "image": 0.5,
+      "face-mask": 0.01,
+      "remove-bg-image": 0.05
+    },
+    "tasks": {
+      "_about": "task name -> the model that does it. A task tool reads its model here; swapping a model is one line. Named after what the plan needs, not after models.",
+      "image": "google/nano-banana-2",
+      "face-mask": "chigozienri/mediapipe-face",
+      "remove-bg-image": "851-labs/background-remover"
     }
   },
   "commons": {
@@ -92,5 +111,10 @@
     "margin_beats": 1,
     "max_processes": 4,
     "min_beat_s": 1.0
+  },
+  "images": {
+    "_about": "local image tools (free).",
+    "rembg_model": "u2net",
+    "rembg_note": "weights download on first use to ~/.u2net (about 170 MB); alpha matting off by default"
   }
 }

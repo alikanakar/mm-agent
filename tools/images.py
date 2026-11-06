@@ -51,3 +51,23 @@ def trim(path: Path, out: Path | None = None, tolerance: int = 18, pad: int = 0)
         dest = out or path.with_name(f"{path.stem}.trim{path.suffix}")
         rgb.crop((x0, y0, x1, y1)).save(dest, quality=95)
     return {"file": str(dest), "trimmed": True, "box": [x0, y0, x1, y1], "width": x1 - x0, "height": y1 - y0, "border_rgb": bg}
+
+
+def remove_background(path: Path, out: Path | None = None, model: str = "u2net") -> dict:
+    """Cut the subject out of a still with rembg (local, free): writes <stem>-fg.png with transparency beside the original,
+    or at `out`. Returns the file, its size, and how much of the frame the subject covers (a sanity number: near 0 or
+    near 100 means the cut failed)."""
+    from rembg import new_session, remove
+
+    if not path.is_file():
+        raise ImageError(f"no such image: {path}")
+    out = out or path.with_name(path.stem + "-fg.png")
+    session = new_session(model)
+    with Image.open(path) as im:
+        im = im.convert("RGB")
+        cut = remove(im, session=session)
+        cut.save(out)
+        alpha = cut.getchannel("A")
+        hist = alpha.histogram()
+        opaque = sum(hist[128:]) / (cut.size[0] * cut.size[1]) * 100
+    return {"file": str(out), "width": cut.size[0], "height": cut.size[1], "subject_percent": round(opaque, 1), "model": model}

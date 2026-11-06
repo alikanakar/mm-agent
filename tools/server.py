@@ -242,14 +242,48 @@ def _replicate(project: str, item: str, fn, **kw) -> str:
 
 @mcp.tool()
 def replicate(item: str, name: str, model: str, input: dict, kind: str = "images", estimate_only: bool = False, project: str = "closemind") -> str:
-    """Run any Replicate model listed in brand/models.json (replicate.models, with its usd_per_run). input: the model's input object; local file paths in it (relative to the item folder) are uploaded for you. Every output file is downloaded to work/<kind>/<name>[-n].<ext> and a receipt is written; the same model+input again returns the cached files for free. estimate_only=true returns the cost first. Refuses over the per-call cap or the plan's remaining budget_usd."""
+    """Run any Replicate model listed in models.json (replicate.models, with its price). Prefer a task tool (face_crop, remove_background, ...) when one exists; this is the generic runner for the rest, under the 'default' cap. Read replicate_model_info first for the input names. input: the model's input object; local file paths in it (relative to the item folder) are uploaded for you. Every output file is downloaded to work/<kind>/<name>[-n].<ext> and a receipt is written; the same model+input again returns the cached files for free. estimate_only=true returns the cost first. Refuses over the per-call cap or the plan's remaining budget_usd."""
     return _replicate(project, item, replicate_api.run, name=name, model=model, input=input, kind=kind, estimate_only=estimate_only)
 
 
 @mcp.tool()
-def face_crop(item: str, image: str, name: str, pad: float = 0.35, project: str = "closemind") -> str:
-    """Detect the faces in a generated still (chigozienri/mediapipe-face, about $0.0002) and save a padded square crop of each as work/images/<name>-face-<n>.png, left to right. Use the crops as image_input references in later generations to keep a character's face consistent. Returns the mask path, each crop with its box, and the cost."""
-    return _replicate(project, item, replicate_api.face_crop, image=image, name=name, pad=pad)
+def face_crop(item: str, image: str, name: str, pad: float = 0.35, model: str = "", project: str = "closemind") -> str:
+    """Detect the faces in a generated still and save a padded square crop of each as work/images/<name>-face-<n>.png, left to right (a fraction of a cent). Use the crops as image_input references in later generations to keep a character's face consistent. The model is the face-mask task's in models.json; model= tries another listed one. Returns the mask path, each crop with its box, and the cost."""
+    return _replicate(project, item, replicate_api.face_crop, image=image, name=name, pad=pad, model=model)
+
+
+@mcp.tool()
+def replicate_model_info(model: str, refresh: bool = False, project: str = "closemind") -> str:
+    """What a Replicate model takes and gives, read from its own schema: every input with type, default, choices, range and description, the required ones, the output shape, plus whether it is listed in models.json and which tasks point at it. Cached; refresh=true fetches again. Read this before writing a call or a task mapping for a model. Free."""
+    try:
+        return json.dumps(replicate_api.model_info(replicate_api.load_config(_project(project)), model, refresh=refresh), ensure_ascii=False)
+    except (ValueError, replicate_api.ReplicateError, KeyError, OSError) as e:
+        return f"error: {e}"
+
+
+@mcp.tool()
+def remove_background(item: str, image: str, name: str = "", engine: str = "local", model: str = "", project: str = "closemind") -> str:
+    """Cut the subject out of a still, writing work/images/<name>-fg.png with transparency (name defaults to the image's stem). engine="local": rembg on this machine, free, the default; the first run downloads its weights. engine="replicate": the remove-bg-image task's model in models.json (model= tries another listed one), paid, cached. Returns the file and the share of the frame the subject covers; near 0 or near 100 means the cut failed, look at the file either way. Works best on a subject with a clean edge against a plain background."""
+    try:
+        folder = _item_folder(item, project)
+        src = (folder / image) if (folder / image).is_file() else Path(image)
+        if not src.is_file():
+            return f"error: no such image: {image}"
+        stem = re.sub(r"[^a-z0-9]+", "-", (name or src.stem).lower()).strip("-")
+        out = folder / "work" / "images" / f"{stem}-fg.png"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        if engine == "local":
+            icfg = config.section(_project(project), "images") if "images" in config.load(_project(project)) else {}
+            res = images.remove_background(src, out, model=icfg.get("rembg_model", "u2net"))
+            res["file"] = str(out.relative_to(folder)); res["usd"] = 0; res["engine"] = "local"
+            return json.dumps(res, ensure_ascii=False)
+        cfg = replicate_api.load_config(_project(project))
+        m = replicate_api.task_model(cfg, "remove-bg-image", model)
+        res = replicate_api.run(folder, cfg, _budget(folder), f"{stem}-fg", m, {"image": str(src)}, kind="images", task="remove-bg-image")
+        res["engine"] = m
+        return json.dumps(res, ensure_ascii=False)
+    except (ValueError, replicate_api.ReplicateError, images.ImageError, KeyError, OSError, ImportError) as e:
+        return f"error: {e}"
 
 
 def _stock(project: str, item: str, fn, **kw) -> str:

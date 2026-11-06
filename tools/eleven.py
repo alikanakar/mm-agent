@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import envkeys
+import plan as plan_mod
 
 API = "https://api.elevenlabs.io/v1"
 
@@ -87,9 +88,10 @@ def _cached(item: Path, h: str) -> Path | None:
 
 
 def _guard(item: Path, cfg: dict, budget_usd: float, estimate: float, tool: str) -> None:
-    cap = float(cfg.get("limits", {}).get("max_usd_per_call", 0.25))
+    """Two checks before money moves: the task's sanity cap (config default, plan header override), then the item's budget."""
+    cap = plan_mod.cap(item, cfg, tool)
     if estimate > cap:
-        raise ElevenError(f"{tool}: estimated ${estimate:.4f} is over max_usd_per_call ${cap:.2f} in models.json; split the call or raise the limit")
+        raise ElevenError(f"{tool}: estimated ${estimate:.4f} is over the cap ${cap:.2f} for this task; split the call, or raise it for this item in the plan header (cap_{tool}: ...) and get the plan approved")
     left = budget_usd - spent_usd(item)
     if estimate > left:
         raise ElevenError(f"{tool}: estimated ${estimate:.4f} but the plan's budget_usd leaves ${left:.4f}; raise budget_usd in the plan (plan.v2.md after Gate 1)")

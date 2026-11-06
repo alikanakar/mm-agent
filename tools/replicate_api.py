@@ -21,7 +21,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import envkeys
+import plan as plan_mod
 
+ROOT = Path(__file__).resolve().parent.parent
 API = "https://api.replicate.com/v1"
 DELIVERY_EXT = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "video/mp4": ".mp4", "audio/mpeg": ".mp3", "audio/wav": ".wav", "application/zip": ".zip"}
 
@@ -82,10 +84,11 @@ def _cached(item: Path, h: str) -> list[Path] | None:
     return None
 
 
-def _guard(item: Path, cfg: dict, budget_usd: float, estimate: float, what: str) -> None:
-    cap = float(cfg.get("limits", {}).get("max_usd_per_call", 0.25))
+def _guard(item: Path, cfg: dict, budget_usd: float, estimate: float, what: str, task: str = "default") -> None:
+    """Two checks before money moves: the task's sanity cap (config default, plan header override), then the item's budget."""
+    cap = plan_mod.cap(item, cfg, task)
     if estimate > cap:
-        raise ReplicateError(f"{what}: estimated ${estimate:.4f} is over max_usd_per_call ${cap:.2f} in models.json")
+        raise ReplicateError(f"{what}: estimated ${estimate:.4f} is over the cap ${cap:.2f} for task {task}; raise it for this item in the plan header (cap_{task}: ...) and get the plan approved")
     left = budget_usd - spent_usd(item)
     if estimate > left:
         raise ReplicateError(f"{what}: estimated ${estimate:.4f} but the plan's budget_usd leaves ${left:.4f}")
@@ -187,7 +190,20 @@ def _urls(output) -> list[str]:
 
 # ---------- tools ----------
 
-def run(item: Path, cfg: dict, budget_usd: float, name: str, model: str, input: dict, kind: str = "images", estimate_only: bool = False) -> dict:
+def task_model(cfg: dict, task: str, override: str = "") -> str:
+    """The model behind a task: the call's override when it names a listed model, else replicate.tasks[task]."""
+    models = cfg.get("models", {})
+    if override:
+        if override not in models:
+            raise ReplicateError(f"{override} is not in models.json replicate.models; add it with its price before use")
+        return override
+    m = cfg.get("tasks", {}).get(task)
+    if not m:
+        raise ReplicateError(f"no model for task {task} in models.json replicate.tasks")
+    return m
+
+
+def run(item: Path, cfg: dict, budget_usd: float, name: str, model: str, input: dict, kind: str = "images", estimate_only: bool = False, task: str = "default") -> dict:
     mc = cfg.get("models", {}).get(model)
     if not mc:
         raise ReplicateError(f"{model} is not in models.json replicate.models; add it with usd_per_run before use")
@@ -199,7 +215,7 @@ def run(item: Path, cfg: dict, budget_usd: float, name: str, model: str, input: 
     cached = _cached(item, h)
     if cached:
         return {"files": [str(p.relative_to(item)) for p in cached], "usd": 0, "cached": True}
-    _guard(item, cfg, budget_usd, usd, model)
+    _guard(item, cfg, budget_usd, usd, model, task)
     key = token(cfg)
     pred = _predict(key, model, _resolve_inputs(key, item, input), official=bool(mc.get("official", False)))
     urls = _urls(pred.get("output"))
@@ -254,15 +270,15 @@ def _components(mask_path: Path, threshold: int = 128, scale: int = 4) -> list[t
     return boxes
 
 
-def face_crop(item: Path, cfg: dict, budget_usd: float, image: str, name: str, pad: float = 0.35) -> dict:
-    """Detect faces with chigozienri/mediapipe-face, then crop each face (with padding) from the source image."""
+def face_crop(item: Path, cfg: dict, budget_usd: float, image: str, name: str, pad: float = 0.35, model: str = "") -> dict:
+    """Detect faces with the face-mask task's model, then crop each face (with padding) from the source image."""
     from PIL import Image
 
     src = (item / image) if (item / image).is_file() else Path(image)
     if not src.is_file():
         raise ReplicateError(f"no such image: {image}")
-    model = "chigozienri/mediapipe-face"
-    res = run(item, cfg, budget_usd, f"{name}-mask", model, {"images": str(src), "blur_amount": 0, "bias": 0}, kind="images")
+    model = task_model(cfg, "face-mask", model)
+    res = run(item, cfg, budget_usd, f"{name}-mask", model, {"images": str(src), "blur_amount": 0, "bias": 0}, kind="images", task="face-mask")
     mask = item / res["files"][0]
     boxes = _components(mask)
     im = Image.open(src).convert("RGB")
@@ -280,3 +296,43 @@ def face_crop(item: Path, cfg: dict, budget_usd: float, image: str, name: str, p
         im.crop(box).save(out)
         crops.append({"file": str(out.relative_to(item)), "box": list(box), "face_box": [x0, y0, x1, y1]})
     return {"mask": res["files"][0], "faces": crops, "usd": res["usd"], "cached": res["cached"]}
+
+
+# ---------- model info: the input schema from the source, cached, free ----------
+
+CACHE = ROOT / ".cache" / "replicate"
+
+
+def model_info(cfg: dict, model: str, refresh: bool = False) -> dict:
+    """What a model takes: its inputs (type, default, choices, range, description), required ones, and what it outputs,
+    read from the model's own schema on Replicate. Cached under .cache/replicate/. No cost."""
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", model):
+        raise ReplicateError("model must be owner/name")
+    CACHE.mkdir(parents=True, exist_ok=True)
+    cache = CACHE / (model.replace("/", "__") + ".json")
+    from_cache = cache.is_file() and not refresh
+    if from_cache:
+        data = json.loads(cache.read_text(encoding="utf-8"))
+    else:
+        raw, _ = _req(token(cfg), "GET", f"{API}/models/{model}")
+        data = json.loads(raw)
+        cache.write_text(json.dumps(data), encoding="utf-8")
+    ver = data.get("latest_version") or {}
+    schema = (ver.get("openapi_schema") or {}).get("components", {}).get("schemas", {})
+    inp = schema.get("Input", {})
+    props = inp.get("properties", {})
+    inputs = {}
+    for k, v in sorted(props.items(), key=lambda kv: kv[1].get("x-order", 999)):
+        row = {kk: v[kk] for kk in ("type", "default", "description", "minimum", "maximum", "format") if kk in v}
+        ref = (v.get("allOf") or [{}])[0].get("$ref", "")
+        if ref:
+            enum = schema.get(ref.rsplit("/", 1)[-1], {})
+            if "enum" in enum:
+                row["choices"] = enum["enum"]
+                row.setdefault("type", enum.get("type"))
+        inputs[k] = row
+    listed = model in cfg.get("models", {})
+    tasks = [t for t, m in cfg.get("tasks", {}).items() if m == model]
+    return {"model": model, "description": (data.get("description") or "")[:300], "latest_version": ver.get("id"), "run_count": data.get("run_count"),
+            "inputs": inputs, "required": inp.get("required", []), "output": schema.get("Output", {}), "in_config": listed,
+            "config": cfg.get("models", {}).get(model) if listed else None, "tasks": tasks, "cached": from_cache}

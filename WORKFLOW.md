@@ -18,7 +18,7 @@ One item at a time. Stages in order. The two gates are stops: you wait for the h
    - **Characters.** Only when a character recurs. A character sheet is made as a sample and saved under `characters/` or the series folder.
    - **Choices for you.** The rows the human picks: the voice (two or three sentences of the real script per candidate), the music direction (ten-second samples), the look (a few stills), and when the piece has such a moment, five whole story lines (open, turn, end) from safe to bold. Add a row only when the idea brings another taste decision.
    - **Acceptance criteria.** Numbered, checkable. Name any outlier that is deliberate (a long silence, a dark stretch, a loud hit) so the check report lists it as on purpose, not as a fail. One line stands in every plan: no timed element runs past its window.
-   - **Budget.** `budget_usd` and `samples_budget_usd`, with the samples already made and their cost.
+   - **Budget.** `budget_usd` and `samples_budget_usd`, with the samples already made and their cost. A call larger than its task's sanity cap (a long music cue, a video) is named here with its estimate, and the header raises that cap with `cap_<task>`. On a plan version written for a change: spent so far, what the change is expected to cost, and the new ceiling if it moves.
    - **Open questions.**
    For a new series, write the bible first (template in `craft-story`); every episode plan reads it.
 
@@ -88,6 +88,7 @@ series:
 voice:
 clock: voice
 scene:
+cap_music:
 budget_usd: 2.0
 samples_budget_usd: 0.15
 ---
@@ -96,6 +97,8 @@ samples_budget_usd: 0.15
 `voice` is the narrator the human approved at Gate 1, as a key of the brand's `tts.voices` or a voice id; the speech tool reads it when a call names none, so a later session cannot fall back to the brand default by accident. A key in the latest `plan.vN.md` wins over `plan.md`.
 
 `clock` is what sets the piece's length and is made first in Produce: `voice` (the narration; the default), `music` (a track), `length` (a number, usually a platform cap), `footage` (a clip that plays whole) or `screen-text` (words read on screen). Everything else fits to it. Approved at Gate 1 with the rest of the header.
+
+`cap_<task>` raises the per-call sanity cap of one task (tts, music, sfx, image, face-mask, remove-bg-image, ...) for this item, above the default in `models.json`. Written next to the budget it serves, approved with it at Gate 1; the guards read it. Leave it out when the defaults are enough.
 
 `scene` is the composition's entry file under the item, for example `work/scene/index.tsx`; the render and stems tools read it when a call names none. Leave it empty when the composition lives in the default folder. The header is the item's contract for tools: a value a tool needs later goes here, not into a gate note.
 

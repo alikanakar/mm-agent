@@ -76,7 +76,7 @@
         "price_unit": "output image",
         "official": true,
         "verified": "2026-11-06",
-        "note": "RMBG 2.0, 256-level alpha, licensed data. Clean edge, drops the shadow. Output size follows the input when the input is a public URL (4272 px in, 4272 out on the test); a local file sent through Replicate comes back at most 1024 px wide (1920 in, 1024 out). Prefer the source URL for archive pictures; otherwise cut first, upscale after"
+        "note": "RMBG 2.0, 256-level alpha, licensed data. Clean edge, drops the shadow. Output size follows the input when the input is a public URL (4272 px in, 4272 out on the test); a file input comes back at most 1024 px wide (1920 in, 1024 out; same with a data URI and with the file store, so the cause is on the model's side of the file path, not visible to us). Prefer the source URL for archive pictures; otherwise cut first, upscale after"
       },
       "bria/generate-background": {
         "usd_per_unit": 0.04,

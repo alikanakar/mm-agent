@@ -371,7 +371,7 @@ def _src(item: Path, rel: str, what: str) -> Path:
 
 def remove_background_paid(item: Path, cfg: dict, budget_usd: float, image: str, name: str, model: str = "", estimate_only: bool = False) -> dict:
     m = task_model(cfg, "remove-bg-image", model)
-    # by public URL the output keeps the input's size; a local file (sent through Replicate) comes back at most 1024 px wide
+    # by public URL (image_url) the output keeps the input's size; a file input (image) comes back at most 1024 px wide, whether sent as a data URI or through the file store; where that happens is not visible to us
     if image.startswith(("http://", "https://")):
         inp = {"image_url": image, "preserve_alpha": True} if m.startswith("bria/") else {"image": image}
     else:

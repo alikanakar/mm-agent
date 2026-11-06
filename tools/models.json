@@ -111,7 +111,8 @@
         "price_unit": "second of output video",
         "official": true,
         "verified": "2026-11-06",
-        "note": "input video_url: a public https URL, or a local clip uploaded to Replicate's file store and passed as its URL (accepted). A data URI is refused. The host streams the file, so an mp4 with its index at the end is refused as 'format not supported'; the tool remuxes local mp4/mov with +faststart first (tested 6 Nov: the same mp4 failed, then passed). Max 60 s and 16000 px; transparency needs webm_vp9, mov_proresks, mkv_vp9 or gif; background_color names only. Output keeps the input's size and fps. ffmpeg must decode the webm with -c:v libvpx-vp9 to see the alpha"
+        "note": "NOT production quality, the human's verdict on 6 Nov after four clips: soft hair edges, a halo on bright backdrops, fringes where motion blur was. A last-resort option when nothing better exists, never the default for a hero shot. input video_url: a public https URL, or a local clip uploaded to Replicate's file store and passed as its URL (accepted). A data URI is refused. The host streams the file, so an mp4 with its index at the end is refused as 'format not supported'; the tool remuxes local mp4/mov with +faststart first (tested 6 Nov: the same mp4 failed, then passed). Max 60 s and 16000 px; transparency needs webm_vp9, mov_proresks, mkv_vp9 or gif; background_color names only. Output keeps the input's size and fps. ffmpeg must decode the webm with -c:v libvpx-vp9 to see the alpha",
+        "quality": "last resort"
       }
     },
     "caps": {

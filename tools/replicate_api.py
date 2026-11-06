@@ -370,9 +370,13 @@ def _src(item: Path, rel: str, what: str) -> Path:
 
 
 def remove_background_paid(item: Path, cfg: dict, budget_usd: float, image: str, name: str, model: str = "", estimate_only: bool = False) -> dict:
-    src = _src(item, image, "image")
     m = task_model(cfg, "remove-bg-image", model)
-    inp = {"image": str(src), "preserve_alpha": True} if m.startswith("bria/") else {"image": str(src)}
+    # by public URL the output keeps the input's size; a local file (sent through Replicate) comes back at most 1024 px wide
+    if image.startswith(("http://", "https://")):
+        inp = {"image_url": image, "preserve_alpha": True} if m.startswith("bria/") else {"image": image}
+    else:
+        src = _src(item, image, "image")
+        inp = {"image": str(src), "preserve_alpha": True} if m.startswith("bria/") else {"image": str(src)}
     res = run(item, cfg, budget_usd, f"{name}-fg", m, inp, kind="images", task="remove-bg-image", estimate_only=estimate_only)
     res["model"] = m
     return res
@@ -380,15 +384,21 @@ def remove_background_paid(item: Path, cfg: dict, budget_usd: float, image: str,
 
 def generate_background(item: Path, cfg: dict, budget_usd: float, image: str, name: str, prompt: str = "", reference: str = "", negative: str = "", seed: int | None = None, keep_size: bool = True, model: str = "", estimate_only: bool = False) -> dict:
     """A new background behind the subject of `image`, from a prompt or a reference picture."""
-    src = _src(item, image, "image")
     if not prompt and not reference:
         raise ReplicateError("generate_background needs a prompt or a reference image")
     m = task_model(cfg, "generate-bg", model)
-    inp: dict = {"image": str(src), "original_quality": bool(keep_size), "refine_prompt": True}
+    inp: dict = {"original_quality": bool(keep_size), "refine_prompt": True}
+    if image.startswith(("http://", "https://")):
+        inp["image_url"] = image  # by URL the output keeps the input's size; a local file comes back at most 1024 px wide
+    else:
+        inp["image"] = str(_src(item, image, "image"))
     if prompt:
         inp["bg_prompt"] = prompt
     if reference:
-        inp["ref_image_file"] = str(_src(item, reference, "reference image"))
+        if reference.startswith(("http://", "https://")):
+            inp["ref_image_url"] = reference
+        else:
+            inp["ref_image_file"] = str(_src(item, reference, "reference image"))
     if negative:
         inp["negative_prompt"] = negative
     if seed is not None:

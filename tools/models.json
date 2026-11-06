@@ -76,14 +76,14 @@
         "price_unit": "output image",
         "official": true,
         "verified": "2026-11-06",
-        "note": "RMBG 2.0, 256-level alpha, licensed data. Clean edge, drops the shadow. Output size follows the input when the input is a public URL (4272 px in, 4272 out on the test); a file input comes back at most 1024 px wide (1920 in, 1024 out; same with a data URI and with the file store, so the cause is on the model's side of the file path, not visible to us). Prefer the source URL for archive pictures; otherwise cut first, upscale after"
+        "note": "RMBG 2.0, 256-level alpha, licensed data. Clean edge, drops the shadow. Its `image` file input returns at most 1024 px wide; its `image_url` input keeps the input's size (tested 1920 and 4272 wide, 6 Nov). The tool uploads a local file to Replicate's file store and passes the URL, so outputs are full size"
       },
       "bria/generate-background": {
         "usd_per_unit": 0.04,
         "price_unit": "output image",
         "official": true,
         "verified": "2026-11-06",
-        "note": "new background behind the subject from bg_prompt or a reference image. original_quality keeps the input size for a URL input; a local file came back 1024 px wide. The model may add objects near the subject, look at it. refine_prompt rewrites the prompt; seed for repeatability"
+        "note": "new background behind the subject from bg_prompt or a reference image; original_quality keeps the input size. Same as the cutout: the tool passes image_url (a local file via Replicate's file store), the `image` file field returned 1024 wide. The model may add objects near the subject, look at it. refine_prompt rewrites the prompt; seed for repeatability"
       },
       "topazlabs/image-upscale": {
         "usd_per_unit": 0.05,

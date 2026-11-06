@@ -30,5 +30,5 @@ A still is a picture the camera moves over. It can come from the archive, from g
 
 ## Operators
 - A cutout (background removal) works on a subject with a clean edge against a plain background; generate the picture that way when a cutout is the goal. Look at the edge at full size: hair, glass and thin parts are where it fails. The local engine is free; the paid one is for when the local edge is not good enough.
-- Order of operations: generate, trim, cut out, then upscale last, so every step before it works on the smaller file. The paid cutout and the paid background generator keep the input's size when they are given the picture's public URL, and return about 1000 px wide for a local file; give an archive picture by its source URL, and upscale a local one after.
+- Order of operations: generate, trim, cut out, then upscale last, so every step before it works on the smaller file. The paid cutout and the paid background generator return the input's size.
 - A generated background can add objects next to the subject. Look at it before it is used; a seed makes a good one repeatable.

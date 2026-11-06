@@ -255,7 +255,7 @@ def face_crop(item: str, image: str, name: str, pad: float = 0.35, model: str = 
 
 @mcp.tool()
 def generate_background(item: str, image: str, name: str, prompt: str = "", reference: str = "", negative: str = "", seed: int = -1, keep_size: bool = True, model: str = "", estimate_only: bool = False, project: str = "closemind") -> str:
-    """Put a new background behind the subject of a still, from a prompt or a reference picture (one of the two), writing work/images/<name>-bg.<ext>. Paid per output image, cached. keep_size=true keeps the input size when image is a public https URL; a local file comes back at most 1024 px wide either way (upscale after). The subject is cut out by the model; give it a picture with a clear subject. The model is the generate-bg task's in models.json; model= tries another listed one. estimate_only=true shows the cost."""
+    """Put a new background behind the subject of a still, from a prompt or a reference picture (one of the two), writing work/images/<name>-bg.<ext>. Paid per output image, cached. keep_size=true keeps the input size, else the output is about 1 MP. image and reference: a file under the item or a public https URL. The subject is cut out by the model; give it a picture with a clear subject. The model is the generate-bg task's in models.json; model= tries another listed one. estimate_only=true shows the cost."""
     return _replicate(project, item, replicate_api.generate_background, image=image, name=name, prompt=prompt, reference=reference, negative=negative, seed=(None if seed < 0 else seed), keep_size=keep_size, model=model, estimate_only=estimate_only)
 
 
@@ -294,7 +294,7 @@ def replicate_model_info(model: str, refresh: bool = False, project: str = "clos
 
 @mcp.tool()
 def remove_background(item: str, image: str, name: str = "", engine: str = "local", model: str = "", estimate_only: bool = False, project: str = "closemind") -> str:
-    """Cut the subject out of a still, writing work/images/<name>-fg.png with transparency (name defaults to the image's stem). engine="local": rembg on this machine, free, the default; the first run downloads its weights. engine="replicate": the remove-bg-image task's model in models.json (model= tries another listed one), paid per image, cached, with 256-level edges; estimate_only=true shows the cost. image may be a public https URL: then the output keeps the input's size; a local file comes back at most 1024 px wide (upscale after). Returns the file and the share of the frame the subject covers; near 0 or near 100 means the cut failed, look at the file either way. Works best on a subject with a clean edge against a plain background."""
+    """Cut the subject out of a still, writing work/images/<name>-fg.png with transparency (name defaults to the image's stem). engine="local": rembg on this machine, free, the default; the first run downloads its weights. engine="replicate": the remove-bg-image task's model in models.json (model= tries another listed one), paid per image, cached, with 256-level edges, output at the input's size; estimate_only=true shows the cost. image: a file under the item or a public https URL. Returns the file and the share of the frame the subject covers; near 0 or near 100 means the cut failed, look at the file either way. Works best on a subject with a clean edge against a plain background."""
     try:
         folder = _item_folder(item, project)
         src = (folder / image) if (folder / image).is_file() else Path(image)

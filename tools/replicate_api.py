@@ -107,12 +107,13 @@ def _req(key: str, method: str, url: str, body: bytes | None = None, headers: di
         raise ReplicateError(f"HTTP {e.code} {url}: {e.read().decode(errors='replace')[:400]}") from None
 
 
-def _file_input(key: str, path: Path) -> str:
+def _file_input(key: str, path: Path, force_upload: bool = False) -> str:
     """Local file -> data URI (<1 MB) or an uploaded file URL. The data URI carries the mime type, which video models need
-    to know the container; the files API's signed download URL carries no extension."""
+    to know the container. force_upload always goes through the file store: *_url inputs want a URL, and Replicate's own
+    wrappers can read that store."""
     data = path.read_bytes()
     mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-    if len(data) < 1_000_000:
+    if len(data) < 1_000_000 and not force_upload:
         return f"data:{mime};base64," + base64.b64encode(data).decode()
     boundary = "----mm" + uuid.uuid4().hex
     body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"content\"; filename=\"{path.name}\"\r\nContent-Type: {mime}\r\n\r\n").encode() + data + f"\r\n--{boundary}--\r\n".encode()
@@ -369,14 +370,30 @@ def _src(item: Path, rel: str, what: str) -> Path:
     return p
 
 
+def _url_input(item: Path, ref: str, what: str) -> str:
+    """A public https URL as is; a local file uploaded to Replicate's file store, as a URL its wrappers can read."""
+    if ref.startswith(("http://", "https://")):
+        return ref
+    return _file_input(token_cached(), _src(item, ref, what), force_upload=True)
+
+
+_TOKEN: dict = {}
+
+
+def token_cached() -> str:
+    if "key" not in _TOKEN:
+        _TOKEN["key"] = envkeys.secret("REPLICATE_API_TOKEN")
+    return _TOKEN["key"]
+
+
 def remove_background_paid(item: Path, cfg: dict, budget_usd: float, image: str, name: str, model: str = "", estimate_only: bool = False) -> dict:
     m = task_model(cfg, "remove-bg-image", model)
-    # by public URL (image_url) the output keeps the input's size; a file input (image) comes back at most 1024 px wide, whether sent as a data URI or through the file store; where that happens is not visible to us
-    if image.startswith(("http://", "https://")):
-        inp = {"image_url": image, "preserve_alpha": True} if m.startswith("bria/") else {"image": image}
+    if m.startswith("bria/"):
+        # Bria's `image` (file) input returns at most 1024 px wide; its `image_url` input keeps the input's size, and
+        # Replicate's wrapper can read Replicate's own file store, so a local file is uploaded there and passed as a URL
+        inp = {"image_url": _url_input(item, image, "image"), "preserve_alpha": True}
     else:
-        src = _src(item, image, "image")
-        inp = {"image": str(src), "preserve_alpha": True} if m.startswith("bria/") else {"image": str(src)}
+        inp = {"image": image if image.startswith(("http://", "https://")) else str(_src(item, image, "image"))}
     res = run(item, cfg, budget_usd, f"{name}-fg", m, inp, kind="images", task="remove-bg-image", estimate_only=estimate_only)
     res["model"] = m
     return res
@@ -387,18 +404,12 @@ def generate_background(item: Path, cfg: dict, budget_usd: float, image: str, na
     if not prompt and not reference:
         raise ReplicateError("generate_background needs a prompt or a reference image")
     m = task_model(cfg, "generate-bg", model)
-    inp: dict = {"original_quality": bool(keep_size), "refine_prompt": True}
-    if image.startswith(("http://", "https://")):
-        inp["image_url"] = image  # by URL the output keeps the input's size; a local file comes back at most 1024 px wide
-    else:
-        inp["image"] = str(_src(item, image, "image"))
+    # same as the cutout: `image_url` keeps the input's size, the `image` file field comes back 1024 px wide
+    inp: dict = {"image_url": _url_input(item, image, "image"), "original_quality": bool(keep_size), "refine_prompt": True}
     if prompt:
         inp["bg_prompt"] = prompt
     if reference:
-        if reference.startswith(("http://", "https://")):
-            inp["ref_image_url"] = reference
-        else:
-            inp["ref_image_file"] = str(_src(item, reference, "reference image"))
+        inp["ref_image_url"] = _url_input(item, reference, "reference image")
     if negative:
         inp["negative_prompt"] = negative
     if seed is not None:

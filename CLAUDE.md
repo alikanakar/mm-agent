@@ -29,19 +29,19 @@ tools/checks.py       check, motion, audio_profile (free, local)
 tools/stems.py        stems, loudness (ffmpeg from the audio plan, no video; free, local)
 tools/variety.py      variety_check on a shot list (free)
 tools/config.py       loads tools/models.json and the brand override
-tools/envkeys.py      reads a secret from the environment or the root .env; nothing outside the repo
+tools/envkeys.py      loads the root .env into the environment once at server start; the shell's own variables win
 tools/research.py     source_check (free)
 tools/models.json     core config: providers, model ids, prices, limits, verified dates
 tools/remotion/       vendor library (remotion-ui): primitives, lib, hooks. Do not edit.
 tools/remotion/mm/    our shared library: primitives (one folder per register), lib, assets, README.md as the list of what is there
-projects/<name>/      one folder per brand
+projects/<name>/      one folder per brand; the whole projects/ folder stays out of git
   CLAUDE.md           loads the brand files below
-  brand/              BRAND.md, claims.md, tokens.json, taste.md, models.json (voices, defaults, licence policy, paths); tracked in git
+  brand/              BRAND.md, claims.md, tokens.json, taste.md, models.json (voices, defaults, licence policy, paths)
   brand/assets/       brand files; audio/foley and audio/music are the sound library with its index
   characters/         character sheets that recur across items
   series/<name>/      one BIBLE.md per series
-  output/NNNN-slug/   one folder per item; not in git
-  ledger.sqlite       index of output/, rebuilt by tool, never edited; not in git
+  output/NNNN-slug/   one folder per item
+  ledger.sqlite       index of output/, rebuilt by tool, never edited
 ```
 Default project: `projects/closemind/`.
 

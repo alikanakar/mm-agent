@@ -1,7 +1,7 @@
 """ElevenLabs calls for the mm-agent server: speech, transcription, music, sound effects.
 
 Config: projects/<project>/brand/models.json, key "elevenlabs". The API key is read from the
-environment or from the repo's own .env (tools/envkeys.py); it is never printed or written anywhere.
+environment, which the server fills from the repo's own .env at start (tools/envkeys.py); it is never printed or written anywhere.
 Every paid call appends one line to the item's work/receipts.jsonl and writes its file under
 work/audio/. A call whose text and settings match an earlier receipt with the file still on
 disk returns that file without calling the API.

@@ -22,6 +22,7 @@ from mcp.server.mcpserver import MCPServer
 import checks
 import config
 import eleven
+import envkeys
 import plan as plan_mod
 import images
 import render as render_mod
@@ -32,6 +33,7 @@ import stock
 import variety
 
 ROOT = Path(__file__).resolve().parent.parent
+envkeys.load()  # the repo's .env into the environment, once; tools then read os.environ
 PROJECTS = ROOT / "projects"
 SUBDIRS = ["copy", "work", "checks", "results", "renders", "work/scene", "work/public", "work/audio", "work/images", "work/stock"]
 PUBLIC_LINKS = {"audio": "../audio", "images": "../images", "stock": "../stock", "frames": "../frames"}

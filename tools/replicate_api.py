@@ -1,6 +1,6 @@
 """Replicate calls for the mm-agent server: run any model, and a face-crop helper for character consistency.
 
-Config: projects/<project>/brand/models.json, key "replicate" (token from the environment or the root .env via tools/envkeys.py, per-model prices, limits).
+Config: projects/<project>/brand/models.json, key "replicate" (token from the environment, filled from the root .env at server start by tools/envkeys.py; per-model prices, limits).
 Every run appends a receipt to the item's work/receipts.jsonl and saves every output file under work/<kind>/.
 Outputs on replicate.delivery vanish after an hour, so they are downloaded immediately; local image inputs are
 sent as data URIs (under 1 MB) or uploaded through /v1/files.

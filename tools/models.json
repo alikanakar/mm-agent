@@ -111,7 +111,7 @@
         "price_unit": "second of output video",
         "official": true,
         "verified": "2026-11-06",
-        "note": "needs a PUBLIC https URL with the file's extension: Bria's own host fetches it, and Replicate's upload store is not public (415). A local clip under 1 MB goes as a data URI; larger ones need a public host. Max 60 s and 16000 px; transparency needs webm_vp9, mov_proresks, mkv_vp9 or gif; background_color names only. Output keeps the input's size and fps"
+        "note": "takes ONLY a public https URL with the file's extension: Bria's own host fetches it; Replicate's upload store is not public (415) and a data URI is refused. A local clip needs a public host first. Max 60 s and 16000 px; transparency needs webm_vp9, mov_proresks, mkv_vp9 or gif; background_color names only. Output keeps the input's size and fps"
       }
     },
     "caps": {

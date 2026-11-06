@@ -451,16 +451,12 @@ def upscale_video(item: Path, cfg: dict, budget_usd: float, video: str, name: st
 
 def remove_background_video(item: Path, cfg: dict, budget_usd: float, video: str, name: str, background: str = "Transparent", container: str = "webm_vp9", keep_audio: bool = False, model: str = "", estimate_only: bool = False) -> dict:
     """Cut the subject out of a clip. Transparent needs webm_vp9, mov_proresks, mkv_vp9 or gif. Priced per second of output."""
-    # this model's host fetches the clip itself, so it needs a public URL with the file's extension; Replicate's own file
-    # store is not public. A local file is sent as a data URI (under 1 MB) and otherwise refused with that explanation.
-    if video.startswith(("http://", "https://")):
-        src = video
-        info = _probe_url(video)
-    else:
-        src = _src(item, video, "video")
-        if src.stat().st_size >= 1_000_000:
-            raise ReplicateError("this model needs a public URL for clips of 1 MB or more (its host fetches the file itself and Replicate's upload store is not public); pass a public https URL with the file's extension, or shrink the clip")
-        info = media_info(src)
+    # this model's host fetches the clip itself: it needs a public https URL with the file's extension. Replicate's own
+    # upload store is not public and a data URI is rejected, so a local file cannot be sent until we have a public host.
+    if not video.startswith(("http://", "https://")):
+        raise ReplicateError("this model takes only a public https URL (its host fetches the file itself; Replicate's upload store is not public and a data URI is refused). Put the clip on a public host first, or use a public source URL")
+    src = video
+    info = _probe_url(video)
     m = task_model(cfg, "remove-bg-video", model)
     if info["seconds"] > 60:
         raise ReplicateError("the model takes clips up to 60 s; cut first")

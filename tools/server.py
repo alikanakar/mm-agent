@@ -284,6 +284,25 @@ def video_frames(item: str, video: str, name: str = "", which: str = "first,last
 
 
 @mcp.tool()
+def video_describe(item: str, media: str, question: str = "", shape: str = "", preset: str = "", fps: float = 1.0, model: str = "", name: str = "", estimate_only: bool = False, project: str = "closemind") -> str:
+    """Words about a clip or stills, as JSON, from a video-understanding model (paid per token, cached). media: one clip under the item (up to 10 minutes; a 480p copy is uploaded, never the original) or a comma-separated list of up to ten stills. question: what you want to know; shape: the JSON you want back, as a JSON string; empty gives the default shape (summary, structure, visual_style, editing, components, sound, works), in words, never numbers. fps: sampled frames a second, 1 to 5; 1 is enough for meaning, 5 for brief moments, at five times the cost. preset="render": the fixed viewer's-eye check of a render, question and shape fixed, 5 frames a second, in 3-minute parts, returning problems with times; the same render asked again returns the cached answer free, so one look per version is the natural limit. Never a reason to re-render on your own. estimate_only=true shows the cost first; the receipt carries the real token counts."""
+    try:
+        folder = _item_folder(item, project)
+        cfg = replicate_api.load_config(_project(project))
+        m = [x.strip() for x in media.split(",") if x.strip()] if "," in media else media
+        res = replicate_api.describe(folder, cfg, _budget(folder), m, question=question, shape=(shape or None), preset=preset, fps=fps, model=model, estimate_only=estimate_only, name=name)
+        return json.dumps(res, ensure_ascii=False)
+    except (ValueError, replicate_api.ReplicateError, video_mod.VideoError, KeyError, OSError) as e:
+        return f"error: {e}"
+
+
+@mcp.tool()
+def video_working_copy(item: str, video: str, height: int = 480, project: str = "closemind") -> str:
+    """A small H.264 copy of a clip beside the original, <stem>.<height>p.mp4, index in front, audio kept (free, local). For uploads to models, for sending the human a clip to watch, for cutting parts. The original stays untouched; the shot table keeps naming it."""
+    return _local(project, item, lambda folder, **kw: video_mod.working_copy((folder / kw["video"]) if (folder / kw["video"]).is_file() else Path(kw["video"]), kw["height"]), video=video, height=height)
+
+
+@mcp.tool()
 def replicate_model_info(model: str, refresh: bool = False, project: str = "closemind") -> str:
     """What a Replicate model takes and gives, read from its own schema: every input with type, default, choices, range and description, the required ones, the output shape, plus whether it is listed in models.json and which tasks point at it. Cached; refresh=true fetches again. Read this before writing a call or a task mapping for a model. Free."""
     try:

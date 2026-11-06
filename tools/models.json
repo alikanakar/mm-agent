@@ -113,6 +113,30 @@
         "verified": "2026-11-06",
         "note": "NOT production quality, the human's verdict on 6 Nov after four clips: soft hair edges, a halo on bright backdrops, fringes where motion blur was. A last-resort option when nothing better exists, never the default for a hero shot. input video_url: a public https URL, or a local clip uploaded to Replicate's file store and passed as its URL (accepted). A data URI is refused. The host streams the file, so an mp4 with its index at the end is refused as 'format not supported'; the tool remuxes local mp4/mov with +faststart first (tested 6 Nov: the same mp4 failed, then passed). Max 60 s and 16000 px; transparency needs webm_vp9, mov_proresks, mkv_vp9 or gif; background_color names only. Output keeps the input's size and fps. ffmpeg must decode the webm with -c:v libvpx-vp9 to see the alpha",
         "quality": "last resort"
+      },
+      "google/gemini-3-flash": {
+        "usd_per_m_input": 0.5,
+        "usd_per_m_output": 3.0,
+        "price_unit": "tokens (per million input / output)",
+        "tokens_per_frame": 258,
+        "tokens_per_audio_second": 25,
+        "assumed_output_tokens": 1500,
+        "max_output_tokens": 4000,
+        "official": true,
+        "verified": null,
+        "note": "video understanding; same inputs as the other gemini flash: prompt, images (10), videos (10, up to 45 min), video_fps, audio, system_instruction, thinking_level, temperature, top_p, max_output_tokens. Samples frames at video_fps (default 1); a frame costs 66 tokens at low resolution, 258 otherwise, and the wrapper does not expose that setting. Our tool sends a 480p copy, caps output at 4000 tokens, asks for JSON in the prompt (no JSON mode on the wrapper). 6 Nov 2026: stills work (a still is 1110 input tokens; metrics come back as token_input_count / token_output_count); every video input failed on both wrappers at their 'Uploading videos to Gemini Files API' step (E001), whatever the container or how the file was sent. Not our file; retry later or go to Google's own API"
+      },
+      "google/gemini-3.5-flash": {
+        "usd_per_m_input": 1.5,
+        "usd_per_m_output": 9.0,
+        "price_unit": "tokens (per million input / output)",
+        "tokens_per_frame": 258,
+        "tokens_per_audio_second": 25,
+        "assumed_output_tokens": 1500,
+        "max_output_tokens": 4000,
+        "official": true,
+        "verified": null,
+        "note": "video understanding; same inputs as the other gemini flash: prompt, images (10), videos (10, up to 45 min), video_fps, audio, system_instruction, thinking_level, temperature, top_p, max_output_tokens. Samples frames at video_fps (default 1); a frame costs 66 tokens at low resolution, 258 otherwise, and the wrapper does not expose that setting. Our tool sends a 480p copy, caps output at 4000 tokens, asks for JSON in the prompt (no JSON mode on the wrapper). 6 Nov 2026: stills work (a still is 1110 input tokens; metrics come back as token_input_count / token_output_count); every video input failed on both wrappers at their 'Uploading videos to Gemini Files API' step (E001), whatever the container or how the file was sent. Not our file; retry later or go to Google's own API"
       }
     },
     "caps": {
@@ -124,7 +148,8 @@
       "generate-bg": 0.2,
       "upscale-image": 0.3,
       "upscale-video": 1.0,
-      "remove-bg-video": 1.0
+      "remove-bg-video": 1.0,
+      "video-describe": 0.5
     },
     "tasks": {
       "_about": "task name -> the model that does it. A task tool reads its model here; swapping a model is one line. Named after what the plan needs, not after models.",
@@ -134,7 +159,8 @@
       "generate-bg": "bria/generate-background",
       "upscale-image": "topazlabs/image-upscale",
       "upscale-video": "topazlabs/video-upscale",
-      "remove-bg-video": "bria/video-remove-background"
+      "remove-bg-video": "bria/video-remove-background",
+      "video-describe": "google/gemini-3-flash"
     }
   },
   "commons": {

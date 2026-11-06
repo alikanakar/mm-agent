@@ -62,3 +62,31 @@ def frames(item: Path, video: str, name: str = "", which: str = "first,last", at
         _grab(src, f, sec)
         files[f"{t}s"] = str(f.relative_to(item))
     return {"video": str(src.relative_to(item)) if src.is_relative_to(item) else str(src), **meta, "frames": files}
+
+
+def working_copy(path: Path, height: int = 480, crf: int = 23) -> dict:
+    """A small H.264 copy beside the original, <stem>.<height>p.mp4, index in front, audio kept: for uploads and for
+    watching. The original stays untouched and is what the shot table names. Skipped when the copy exists and is newer."""
+    if not path.is_file():
+        raise VideoError(f"no such video: {path}")
+    out = path.with_name(f"{path.stem}.{height}p.mp4")
+    meta = info(path)
+    if out.is_file() and out.stat().st_mtime >= path.stat().st_mtime:
+        return {"file": str(out), "copied": False, "seconds": meta["seconds"]}
+    if (meta.get("height") or 0) <= height and path.suffix.lower() == ".mp4":
+        vf = []
+    else:
+        vf = ["-vf", f"scale=-2:'min({height},ih)'"]
+    cmd = ["ffmpeg", "-y", "-v", "error", "-i", str(path)] + vf + ["-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(out)]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        raise VideoError(f"ffmpeg could not make the copy: {r.stderr[-300:]}")
+    return {"file": str(out), "copied": True, "seconds": meta["seconds"], "bytes": out.stat().st_size}
+
+
+def cut(path: Path, out: Path, start: float, length: float) -> Path:
+    """A part of a clip, re-encoded so it starts exactly at `start`."""
+    r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.3f}", "-i", str(path), "-t", f"{length:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(out)], capture_output=True, text=True)
+    if r.returncode != 0 or not out.is_file():
+        raise VideoError(f"ffmpeg could not cut the part: {r.stderr[-300:]}")
+    return out

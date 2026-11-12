@@ -284,13 +284,13 @@ def video_frames(item: str, video: str, name: str = "", which: str = "first,last
 
 
 @mcp.tool()
-def video_describe(item: str, media: str, question: str = "", shape: str = "", preset: str = "", fps: float = 1.0, model: str = "", name: str = "", estimate_only: bool = False, project: str = "closemind") -> str:
-    """Words about a clip or stills, as JSON, from a video-understanding model (paid per token, cached). media: one clip under the item (up to 10 minutes; a 480p copy is uploaded, never the original) or a comma-separated list of up to ten stills. question: what you want to know; shape: the JSON you want back, as a JSON string; empty gives the default shape (summary, structure, visual_style, editing, components, sound, works), in words, never numbers. fps: sampled frames a second, 1 to 5; 1 is enough for meaning, 5 for brief moments, at five times the cost. preset="render": the fixed viewer's-eye check of a render, question and shape fixed, 5 frames a second, in 3-minute parts, returning problems with times; the same render asked again returns the cached answer free, so one look per version is the natural limit. Never a reason to re-render on your own. estimate_only=true shows the cost first; the receipt carries the real token counts."""
+def video_describe(item: str, media: str, question: str = "", shape: str = "", fps: float = 1.0, model: str = "", name: str = "", estimate_only: bool = False, project: str = "closemind") -> str:
+    """Words about a reference clip or stills, as JSON, from a video-understanding model (paid per token, cached): for reading a reference when planning a piece, not for checking our own renders (it cannot read small text or see a frozen backdrop; the measurement tools and your own eyes on stills do that). media: one clip under the item (up to 10 minutes; a 480p copy is uploaded, never the original) or a comma-separated list of up to ten stills. question: what you want to know; shape: the JSON you want back, as a JSON string; empty gives the default shape (summary, structure, visual_style, editing, components, sound, works), in words, never numbers. fps: sampled frames a second, 1 to 5; 1 reads the piece, 5 adds picture detail at four times the cost. Before Gate 1 this spends the samples budget. estimate_only=true shows the cost first; the receipt carries the real token counts."""
     try:
         folder = _item_folder(item, project)
         cfg = replicate_api.load_config(_project(project))
         m = [x.strip() for x in media.split(",") if x.strip()] if "," in media else media
-        res = replicate_api.describe(folder, cfg, _budget(folder), m, question=question, shape=(shape or None), preset=preset, fps=fps, model=model, estimate_only=estimate_only, name=name)
+        res = replicate_api.describe(folder, cfg, _budget(folder), m, question=question, shape=(shape or None), fps=fps, model=model, estimate_only=estimate_only, name=name)
         return json.dumps(res, ensure_ascii=False)
     except (ValueError, replicate_api.ReplicateError, video_mod.VideoError, KeyError, OSError) as e:
         return f"error: {e}"

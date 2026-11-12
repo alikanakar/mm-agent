@@ -562,14 +562,8 @@ DEFAULT_SHAPE = {
     "sound": ["music's role, effects, how the voice is delivered"],
     "works": ["three things that make it work"],
 }
-RENDER_SHAPE = {"problems": [{"at": "m:ss", "what": "what a viewer would notice is wrong, in one sentence", "sure": True}]}
-RENDER_QUESTION = ("You are checking a finished video before it is published. List only what a viewer would notice is wrong: "
-                   "a picture that freezes, a half-drawn or glitched frame, text that cannot be read, a picture that contradicts the words, "
-                   "a sound that is missing, an abrupt cut. Give the time of each as m:ss from the start of this clip. "
-                   "If nothing is wrong, return an empty list. Do not judge taste.")
 SYSTEM = ("You describe video for a content producer. Answer in plain words, short phrases, no numbers unless asked. "
           "Answer ONLY with JSON matching the shape you are given, nothing before or after it.")
-PART_SECONDS = 180
 MAX_SECONDS = 600
 
 
@@ -591,16 +585,14 @@ def _parse_json(text: str):
     return json.loads(t)
 
 
-def describe(item: Path, cfg: dict, budget_usd: float, media, question: str = "", shape=None, preset: str = "", fps: float = 1.0, model: str = "", estimate_only: bool = False, name: str = "") -> dict:
+def describe(item: Path, cfg: dict, budget_usd: float, media, question: str = "", shape=None, fps: float = 1.0, model: str = "", estimate_only: bool = False, name: str = "") -> dict:
     """Words about one clip (up to MAX_SECONDS) or up to ten stills, returned as parsed JSON in the caller's shape.
-    preset="render": the fixed viewer's-eye check, 5 frames a second, in parts of PART_SECONDS, problems with times."""
+    For reading a reference. Not a checker: the measurement tools and the agent's own eyes on stills do that."""
     import video as video_mod
 
     m = task_model(cfg, "video-describe", model)
     mc = cfg.get("models", {}).get(m, {})
     fps = float(fps)
-    if preset == "render":
-        question, shape, fps = RENDER_QUESTION, RENDER_SHAPE, (fps if fps and fps != 1.0 else 5.0)
     if not question:
         question = "Describe this for a content producer who will plan a piece in a similar spirit."
     shape = shape or DEFAULT_SHAPE
@@ -610,19 +602,17 @@ def describe(item: Path, cfg: dict, budget_usd: float, media, question: str = ""
         raise ReplicateError("fps must be between 1 and 5 sampled frames a second")
     stills = [media] if isinstance(media, str) and media.lower().endswith((".png", ".jpg", ".jpeg", ".webp")) else (media if isinstance(media, list) else None)
     prompt = f"{question}\n\nAnswer only with JSON of exactly this shape (fill the values, keep the keys):\n{json.dumps(shape, ensure_ascii=False)}"
-    base_inp = {"prompt": prompt, "system_instruction": SYSTEM, "temperature": 0.2, "max_output_tokens": int(mc.get("max_output_tokens", 4000)), "thinking_level": "none"}
+    inp: dict = {"prompt": prompt, "system_instruction": SYSTEM, "temperature": 0.2, "max_output_tokens": int(mc.get("max_output_tokens", 4000)), "thinking_level": "none"}
     in_price, out_price = float(mc.get("usd_per_m_input", 0)), float(mc.get("usd_per_m_output", 0))
-    per_frame, per_audio_s = int(mc.get("tokens_per_frame", 258)), int(mc.get("tokens_per_audio_second", 25))
     assumed_out = int(mc.get("assumed_output_tokens", 1500))
-    parts: list[tuple[str, float, float]] = []  # (path or url, start, length)
     if stills is not None:
         if len(stills) > 10:
             raise ReplicateError("up to ten stills")
         paths = [str(_src(item, s, "still")) for s in stills]
-        est_in = len(paths) * 1120 + len(prompt) // 4
-        est = est_in * in_price / 1e6 + assumed_out * out_price / 1e6
-        key_parts = [hashlib.sha256(Path(p).read_bytes()).hexdigest()[:16] for p in paths]
-        calls = [({**base_inp, "images": paths}, key_parts, est, 0.0, 0.0)]
+        est_in = len(paths) * int(mc.get("tokens_per_still", 1120)) + len(prompt) // 4
+        key = [hashlib.sha256(Path(p).read_bytes()).hexdigest()[:16] for p in paths]
+        inp["images"] = paths
+        upload = None
     else:
         if isinstance(media, str) and media.startswith(("http://", "https://")):
             raise ReplicateError("give the clip as a file under the item; fetch it first")
@@ -630,56 +620,18 @@ def describe(item: Path, cfg: dict, budget_usd: float, media, question: str = ""
         meta = video_mod.info(src)
         if meta["seconds"] > MAX_SECONDS:
             raise ReplicateError(f"the clip is {meta['seconds']:.0f} s; up to {MAX_SECONDS} s, cut it first")
-        wc = Path(video_mod.working_copy(src, 480)["file"])
-        file_hash = hashlib.sha256(src.read_bytes()).hexdigest()[:16]
-        total = meta["seconds"]
-        if preset == "render" and total > PART_SECONDS:
-            n = int(-(-total // PART_SECONDS))
-            step = total / n
-            parts = [(str(wc), i * step, step) for i in range(n)]
-        else:
-            parts = [(str(wc), 0.0, total)]
-        calls = []
-        for pth, start, length in parts:
-            est_in = int(length * fps) * per_frame + int(length) * per_audio_s + len(prompt) // 4
-            est = est_in * in_price / 1e6 + assumed_out * out_price / 1e6
-            calls.append(({**base_inp, "video_fps": fps}, [file_hash, round(start, 1), round(length, 1), fps], est, start, length))
+        upload = Path(video_mod.working_copy(src, 480)["file"])
+        key = [hashlib.sha256(src.read_bytes()).hexdigest()[:16], fps]
+        est_in = int(meta["seconds"] * fps) * int(mc.get("tokens_per_frame", 66)) + int(meta["seconds"]) * int(mc.get("tokens_per_audio_second", 25)) + len(prompt) // 4
+        inp["video_fps"] = fps
+    est = est_in * in_price / 1e6 + assumed_out * out_price / 1e6
     if estimate_only:
-        return {"estimate_usd": round(sum(c[2] for c in calls), 4), "model": m, "calls": len(calls), "fps": fps, "note": f"assumes {per_frame} tokens a frame and {assumed_out} output tokens; the receipt shows the real counts"}
-    results, usd_total, cached_all, metrics_all = [], 0.0, True, []
-    for k, (inp, key, est, start, length) in enumerate(calls):
-        if stills is None:
-            pth = parts[k][0]
-            if len(calls) > 1:
-                part_file = Path(pth).with_name(f"{Path(pth).stem}.part{k + 1}.mp4")
-                if not part_file.is_file():
-                    video_mod.cut(Path(pth), part_file, start, length)
-                pth = str(part_file)
-            inp = {**inp, "videos": [_file_input(token_cached(), Path(pth), force_upload=True)]}
-        res = run(item, cfg, budget_usd, (name or "describe") + (f"-part{k + 1}" if len(calls) > 1 else ""), m, inp, kind="text", task="video-describe", usd_override=est, cache_key=[m, key, prompt], cost_from=lambda pred, mc=mc: _token_cost(mc, pred))
-        usd_total += float(res.get("usd") or 0)
-        cached_all = cached_all and bool(res.get("cached"))
-        if res.get("metrics"):
-            metrics_all.append(res["metrics"])
-        try:
-            data = _parse_json(res.get("text") or "")
-        except (ValueError, TypeError):
-            data = {"_unparsed": (res.get("text") or "")[:2000]}
-        if preset == "render" and isinstance(data, dict) and start:
-            for pr in data.get("problems") or []:
-                try:
-                    mm, ss = str(pr.get("at", "0:00")).split(":")
-                    t = start + int(mm) * 60 + float(ss)
-                    pr["at"] = f"{int(t // 60)}:{int(t % 60):02d}"
-                except (ValueError, AttributeError):
-                    pass
-        results.append(data)
-    if preset == "render":
-        merged = {"problems": [pr for d in results if isinstance(d, dict) for pr in (d.get("problems") or [])]}
-        unparsed = [d["_unparsed"] for d in results if isinstance(d, dict) and "_unparsed" in d]
-        if unparsed:
-            merged["_unparsed"] = unparsed
-        data = merged
-    else:
-        data = results[0] if len(results) == 1 else results
-    return {"answer": data, "model": m, "fps": fps, "calls": len(calls), "usd": round(usd_total, 4), "cached": cached_all, "metrics": metrics_all}
+        return {"estimate_usd": round(est, 4), "model": m, "fps": fps, "note": f"assumes {mc.get('tokens_per_frame', 66)} tokens a frame and {assumed_out} output tokens; the receipt shows the real counts"}
+    if upload is not None:
+        inp["videos"] = [_file_input(token_cached(), upload, force_upload=True)]
+    res = run(item, cfg, budget_usd, name or "describe", m, inp, kind="text", task="video-describe", usd_override=est, cache_key=[m, key, prompt], cost_from=lambda pred, mc=mc: _token_cost(mc, pred))
+    try:
+        data = _parse_json(res.get("text") or "")
+    except (ValueError, TypeError):
+        data = {"_unparsed": (res.get("text") or "")[:2000]}
+    return {"answer": data, "model": m, "fps": fps, "usd": res.get("usd"), "cached": res.get("cached"), "metrics": res.get("metrics")}

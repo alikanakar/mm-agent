@@ -123,7 +123,7 @@
         "assumed_output_tokens": 1500,
         "max_output_tokens": 4000,
         "official": true,
-        "verified": null,
+        "verified": "2026-11-12",
         "note": "video understanding, for reading a reference when planning; not a render checker. Tested 12 Nov on a 9-minute piece: at 1 fps a true but shallow description for 0.026 (91 tokens a second: 66 a frame at the wrapper's low resolution plus 25 audio); at 5 fps slightly more picture detail for 0.098. As a checker it misread small text and reported it as sure, and missed a ten-second frozen backdrop, so that use was removed. Same inputs on both: prompt, images (10), videos (10), video_fps, audio, system_instruction, thinking_level, temperature, top_p, max_output_tokens; no JSON mode and no resolution setting on the wrapper. Our tool sends a 480p copy, caps output at 4000 tokens, asks for JSON in the prompt. 6 Nov: the wrapper's video path was down for a day, every file type failed at its 'Uploading to Gemini Files API' step",
         "tokens_per_still": 1120
       },

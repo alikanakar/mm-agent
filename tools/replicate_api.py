@@ -492,7 +492,14 @@ def upscale_video(item: Path, cfg: dict, budget_usd: float, video: str, name: st
         raise ReplicateError(f"no price for {target}/{fps} in models.json {m} usd_per_5s")
     blocks = max(1, -(-info["seconds"] // 5))
     usd = round(rate * blocks, 4)
-    inp = {"video": str(src), "target_resolution": target, "target_fps": int(fps)}
+    # Topaz reads the container from the input's mime/extension; the file-store URL has neither (a 4 MB upload failed
+    # "source.container is required" on 12 Nov), so a clip that fits goes as a data URI, which carries the mime.
+    data = src.read_bytes()
+    if len(data) <= 8_000_000:
+        video_in = f"data:{mimetypes.guess_type(src.name)[0] or 'video/mp4'};base64," + base64.b64encode(data).decode()
+    else:
+        video_in = str(src)
+    inp = {"video": video_in, "target_resolution": target, "target_fps": int(fps)}
     res = run(item, cfg, budget_usd, f"{name}-{target}", m, inp, kind="video", task="upscale-video", estimate_only=estimate_only, usd_override=usd)
     res.update({"model": m, "input": info, "blocks_of_5s": int(blocks)})
     if not estimate_only and res.get("files"):

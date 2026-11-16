@@ -220,6 +220,48 @@ def _spectrum(x: np.ndarray) -> dict:
     return res
 
 
+def _edges(m: np.ndarray) -> dict:
+    """What sits before the first real sound and after the last: dead air, and an isolated short loud event (a blip) a generator may leave."""
+    step = 0.01
+    r = _frame_rms_db(m, step)
+    if not len(r) or r.max() < -80:
+        return {"lead_seconds": round(len(m) / RATE, 2), "trail_seconds": 0, "start_blip": None, "end_blip": None}
+    loud = r > r.max() - 40
+    segs = []
+    start = None
+    for i, f in enumerate(list(loud) + [False]):
+        if f and start is None:
+            start = i
+        elif not f and start is not None:
+            segs.append([start, i])
+            start = None
+    merged = [segs[0]]
+    for a, b in segs[1:]:  # gaps under 50 ms are inside one sound
+        if a - merged[-1][1] < 5:
+            merged[-1][1] = b
+        else:
+            merged.append([a, b])
+    def spec_share(a: int, b: int) -> float:
+        seg = m[int(a * step * RATE): int(b * step * RATE)]
+        if len(seg) < 64:
+            return 0.0
+        S = np.abs(np.fft.rfft(seg)) ** 2
+        f = np.fft.rfftfreq(len(seg), 1 / RATE)
+        return float(10 * math.log10(S[f >= 4000].sum() / (S.sum() + 1e-12) + 1e-12))
+    def blip(seg, neighbour):
+        a, b = seg
+        length = (b - a) * step
+        if length >= 0.08 or neighbour is None or r[a:b].max() < r.max() - 35:  # over 35 dB under the peak nobody hears it
+            return None
+        gap = (neighbour[0] - b) * step if neighbour[0] >= b else (a - neighbour[1]) * step
+        body_share = spec_share(*neighbour)
+        own = spec_share(a, b)
+        return {"at": round(a * step, 3), "seconds": round(length, 3), "gap_to_body_seconds": round(gap, 3), "level_dbfs": round(float(r[a:b].max()), 1), "brighter_than_body_db": round(own - body_share, 1)}
+    first, last = merged[0], merged[-1]
+    return {"lead_seconds": round(first[0] * step, 3), "trail_seconds": round(max(0.0, len(m) / RATE - last[1] * step), 3), "sounds": len(merged),
+            "start_blip": blip(first, merged[1] if len(merged) > 1 else None), "end_blip": blip(last, merged[-2] if len(merged) > 1 else None)}
+
+
 def measure(item: Path, audio: str, start: float = 0.0, length: float = 0.0, picture: bool = True, name: str = "", _x: np.ndarray | None = None) -> dict:
     src = _src(item, audio)
     meta = _probe(src)
@@ -243,6 +285,7 @@ def measure(item: Path, audio: str, start: float = 0.0, length: float = 0.0, pic
         "noise_floor_dbfs": floor, "digital_silence_percent": silent, "quietest_second_at": _quietest_second(m),
         "clipped_samples": clipped, "dc_offset": round(float(np.mean(m)), 4) if len(m) else 0,
         "silences": sil, "silent_seconds": round(sum(s["end"] - s["start"] for s in sil), 2),
+        "edges": _edges(m),
         **_spectrum(m),
     }
     if x.shape[1] > 1 and len(m) > RATE:

@@ -419,7 +419,7 @@ def _audio(project: str, item: str, fn, **kw) -> str:
 
 @mcp.tool()
 def audio_measure(item: str, audio: str, start: float = 0, length: float = 0, picture: bool = True, project: str = "closemind") -> str:
-    """Numbers about one sound file (free, local; a video's sound track is accepted): loudness (LUFS, range, true peak), noise floor, clipped samples, silences, band balance (sub, low, mid, presence, air in dB of the total), and the sharp spots: the harsh band (2 to 8 kHz) and sibilance band (5 to 10 kHz) as dB below each moment's total, typical and 95th percentile, with the times of spikes. picture=true writes work/audio/<stem>.spectrogram.png. Measure first; a problem is a number before it is a fix."""
+    """Numbers about one sound file (free, local; a video's sound track is accepted): loudness (LUFS, range, true peak), noise floor, clipped samples, silences, band balance (sub, low, mid, presence, air in dB of the total), and the sharp spots: the harsh band (2 to 8 kHz) and sibilance band (5 to 10 kHz) as dB below each moment's total, typical and 95th percentile, with the times of spikes; and the edges: dead air before the first sound and after the last, and a blip, an isolated event under 80 ms with a gap between it and the body, as generators sometimes leave (its time, length, level and how much brighter than the body it is; a short real event at an edge looks the same, so decide, do not assume). picture=true writes work/audio/<stem>.spectrogram.png. Measure first; a problem is a number before it is a fix."""
     return _local(project, item, lambda folder, **kw: audio_mod.measure(folder, **kw), audio=audio, start=start, length=length, picture=picture)
 
 

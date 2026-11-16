@@ -3,7 +3,7 @@
 Structure: create_item, record_gate, ledger_rebuild, ledger_query.
 Money: tts, stt, music, sfx (ElevenLabs, eleven.py); replicate, face_crop (Replicate, replicate_api.py).
 Archive: stock_search, stock_fetch (Wikimedia Commons, stock.py; policy unrestricted or credited).
-Local and free: render, stitch (render.py); check, audio_profile (checks.py); working_copy, trim (images.py); source_check (research.py).
+Local and free: render, stitch (render.py); check, audio_profile (checks.py); working_copy, trim (images.py); audio_* (audio.py); source_check (research.py).
 Config is two layers: tools/models.json (core) with the brand's models.json over it (config.py).
 Each paid call writes a receipt to the item's work/receipts.jsonl; the ledger sums them. Before Gate 1 only samples_budget_usd may be spent.
 Run: .venv/bin/python tools/server.py   (registered in .mcp.json)
@@ -19,6 +19,7 @@ from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
 
+import audio as audio_mod
 import checks
 import config
 import eleven
@@ -214,9 +215,9 @@ def tts(item: str, name: str, text: str, previous_text: str = "", next_text: str
 
 
 @mcp.tool()
-def stt(item: str, file: str, estimate_only: bool = False, project: str = "closemind") -> str:
-    """Transcribe an audio or video file with ElevenLabs Scribe. file: path relative to the item folder or absolute. Writes work/audio/<stem>.transcript.json with text and word timings, plus a receipt. Billed per audio hour; estimate_only=true returns the cost first."""
-    return _paid(project, item, eleven.stt, file=file, estimate_only=estimate_only)
+def stt(item: str, file: str, estimate_only: bool = False, diarize: bool = False, project: str = "closemind") -> str:
+    """Transcribe an audio or video file with ElevenLabs Scribe. file: path relative to the item folder or absolute. Writes work/audio/<stem>.transcript.json with text and word timings, plus a receipt. diarize=true adds a speaker label to every word (for audio_level by=speaker); same price. Billed per audio hour; estimate_only=true returns the cost first."""
+    return _paid(project, item, eleven.stt, file=file, estimate_only=estimate_only, diarize=diarize)
 
 
 @mcp.tool()
@@ -359,7 +360,7 @@ def _local(project: str, item: str, fn, **kw) -> str:
     try:
         folder = _item_folder(item, project)
         return json.dumps(fn(folder, **kw), ensure_ascii=False)
-    except (ValueError, KeyError, OSError, render_mod.RenderError, checks.CheckError, images.ImageError, stems_mod.StemsError, video_mod.VideoError) as e:
+    except (ValueError, KeyError, OSError, render_mod.RenderError, checks.CheckError, images.ImageError, stems_mod.StemsError, video_mod.VideoError, audio_mod.AudioError) as e:
         return f"error: {e}"
 
 
@@ -409,6 +410,77 @@ def stems(item: str, module: str = "", name: str = "", version: int = 0, audio_d
 def loudness(item: str, file: str, project: str = "closemind") -> str:
     """Integrated loudness (LUFS) and true peak (dBTP) of one audio or video file under the item. For comparing a stems mix with a render."""
     return _local(project, item, lambda folder, **kw: stems_mod.loudness(folder / kw["file"]), file=file)
+
+
+def _audio(project: str, item: str, fn, **kw) -> str:
+    cfg = config.load(_project(project))
+    return _local(project, item, lambda folder, **k: fn(folder, cfg, **k), **kw)
+
+
+@mcp.tool()
+def audio_measure(item: str, audio: str, start: float = 0, length: float = 0, picture: bool = True, project: str = "closemind") -> str:
+    """Numbers about one sound file (free, local; a video's sound track is accepted): loudness (LUFS, range, true peak), noise floor, clipped samples, silences, band balance (sub, low, mid, presence, air in dB of the total), and the sharp spots: the harsh band (2 to 8 kHz) and sibilance band (5 to 10 kHz) as dB below each moment's total, typical and 95th percentile, with the times of spikes. picture=true writes work/audio/<stem>.spectrogram.png. Measure first; a problem is a number before it is a fix."""
+    return _local(project, item, lambda folder, **kw: audio_mod.measure(folder, **kw), audio=audio, start=start, length=length, picture=picture)
+
+
+@mcp.tool()
+def audio_clean(item: str, audio: str, name: str, noise: str = "auto", noise_from: str = "", hum: str = "off", rumble: float = -1, clicks: bool = False, declip: bool = False, project: str = "closemind") -> str:
+    """Source cleanup, written as work/audio/<name>.wav beside an .ab.wav excerpt (8 s before, silence, 8 s after) for the human to hear (free, local). noise: "auto" (12 dB of reduction, floor measured), a dB amount, or "off"; the noise profile is taken from noise_from="start-end" seconds of pure noise, else from the quietest second found. hum: "off", 50 or 60 (notches the mains tone and three harmonics). rumble: high-pass in Hz, -1 = the config default (80, right for speech; 40 for music and effects; 0 skips). clicks=true repairs clicks and pops; declip=true rebuilds clipped peaks. Returns the numbers before and after and what it did. The original stays; name the new file in the plan's sound table."""
+    return _audio(project, item, audio_mod.clean, audio=audio, name=name, noise=noise, noise_from=noise_from, hum=hum, rumble=rumble, clicks=clicks, declip=declip)
+
+
+@mcp.tool()
+def audio_tame(item: str, audio: str, name: str, what: str = "harsh", amount: float = 6.0, threshold: str = "auto", static: bool = False, eq: str = "", project: str = "closemind") -> str:
+    """Tone: cut a band only when it spikes (free, local). what: "harsh" (2 to 8 kHz, sharp effects), "sibilance" (5 to 10 kHz, S sounds in speech), "boom" (80 to 250 Hz) or a band like "3000-6000". amount: the most the band is cut, in dB. threshold: "auto" (the band's typical level plus 4 dB; only the peaks above it are cut) or a dB value from audio_measure's numbers. static=true cuts the band by `amount` all the time instead: the tool for a sound that is harsh throughout (the dynamic cut then reports cut_seconds 0, correctly). eq: fixed cuts or boosts on top, "Hz:dB:octaves" separated by ;, for example "4000:-3:1;120:2:1". Writes work/audio/<name>.wav and the .ab.wav excerpt from the busiest spot; returns before and after."""
+    return _audio(project, item, audio_mod.tame, audio=audio, name=name, what=what, amount=amount, threshold=threshold, static=static, eq=eq)
+
+
+@mcp.tool()
+def audio_level(item: str, audio: str, name: str, target: float = 0, by: str = "file", speakers: str = "", gate: str = "off", squeeze: str = "off", max_lift: float = 12, dry: bool = False, project: str = "closemind") -> str:
+    """Loudness to a target with a true-peak ceiling (free, local). target: LUFS, 0 = the config default for speech (-16). by: "file" (one gain), "phrase" (quiet phrases lifted, loud ones left, then the file gain), "speaker" (one gain per speaker from a transcript with speakers: speakers=work/audio/<x>.transcript.json from stt with diarize=true). gate: "off", "auto" (drops the background between phrases when it is 6 dB over the noise floor) or a dBFS threshold. squeeze: "off", "light", "medium", "heavy" (compression before the gain). max_lift: the most any gain goes up, so a near-silent source does not become noise. dry=true returns the table and planned gains without writing. Writes work/audio/<name>.wav and the .ab.wav excerpt from the most lifted speaker."""
+    return _audio(project, item, audio_mod.level, audio=audio, name=name, target=target, by=by, speakers=speakers, gate=gate, squeeze=squeeze, max_lift=max_lift, dry=dry)
+
+
+@mcp.tool()
+def audio_marks(item: str, audio: str, kind: str = "all", min_gap: float = 1.0, project: str = "closemind") -> str:
+    """Times in a sound (free, local, no file written): quiet points (dips 10 dB under the file's median, at least min_gap apart; where a cut or a fade hides), hits (onsets with strength 0 to 1; where a visual can land), and tempo (bpm, confidence, and a beat grid snapped to onsets). kind: "all" or a comma list of quiet, hits, beats. Downbeats are not detected; count from the first hit."""
+    return _local(project, item, lambda folder, **kw: audio_mod.marks(folder, **kw), audio=audio, kind=kind, min_gap=min_gap)
+
+
+@mcp.tool()
+def audio_fit(item: str, audio: str, name: str, length: float, how: str = "trim", at: str = "quiet", fade: float = 0.5, project: str = "closemind") -> str:
+    """Make a sound fit a window of `length` seconds (free, local). how="trim": cut; at="quiet" cuts at the last quiet point in the final quarter before the length (else exactly at it), at="end" cuts exactly at the length, at="start" keeps the last `length` seconds. how="stretch": speed change with the pitch kept (returns the percent; over 10 is audible). how="loop": repeats the file from a loop point (at="quiet", "beat" or "end") until the length. fade: seconds of fade at the join or the end. Writes work/audio/<name>.wav."""
+    return _audio(project, item, audio_mod.fit, audio=audio, name=name, length=length, how=how, at=at, fade=fade)
+
+
+@mcp.tool()
+def audio_cut(item: str, audio: str, name: str, start: float = 0, length: float = 0, fade_in: float = 0, fade_out: float = 0, project: str = "closemind") -> str:
+    """A part of a sound from `start` for `length` seconds (0 = to the end) with fades, written as work/audio/<name>.wav (free, local)."""
+    return _local(project, item, lambda folder, **kw: audio_mod.cut(folder, **kw), audio=audio, name=name, start=start, length=length, fade_in=fade_in, fade_out=fade_out)
+
+
+@mcp.tool()
+def audio_tighten(item: str, audio: str, name: str, timings: str = "", max_gap: float = 0.4, keep: float = 0.2, min_silence: float = 0.3, floor_db: float = -45, project: str = "closemind") -> str:
+    """Shorten the pauses in speech (free, local): every gap longer than max_gap seconds is cut down to `keep` seconds, joined with a 10 ms crossfade. timings: a words file or transcript (gaps are between words; a new <name>.words.json with shifted times is written beside the output); without it, gaps come from silence detection below floor_db lasting min_silence. Returns the seconds removed. Writes work/audio/<name>.wav."""
+    return _audio(project, item, audio_mod.tighten, audio=audio, name=name, timings=timings, max_gap=max_gap, keep=keep, min_silence=min_silence, floor_db=floor_db)
+
+
+@mcp.tool()
+def audio_extract(item: str, video: str, name: str, start: float = 0, length: float = 0, clean: bool = False, project: str = "closemind") -> str:
+    """The sound track of a clip as work/audio/<name>.wav, 48 kHz 24-bit (free, local), with its measurement. clean=true also runs audio_clean with defaults and writes <name>.clean.wav."""
+    return _audio(project, item, audio_mod.extract, video=video, name=name, start=start, length=length, clean_it=clean)
+
+
+@mcp.tool()
+def audio_master(item: str, audio: str, name: str, target: float = 0, ceiling: float = 0, platform: str = "", format: str = "wav", project: str = "closemind") -> str:
+    """Final loudness for delivery (free, local): two-pass measurement, then the whole file moved to `target` LUFS with a true-peak `ceiling`, no pumping. platform picks both from config (youtube -14 / -1; podcast -16 / -1); target and ceiling override. A mix wav writes work/audio/<name>.wav (format="aac" gives .m4a); a render writes renders/<name>.mp4 with the picture copied untouched and the new sound. Returns the loudness measured before and after."""
+    return _audio(project, item, audio_mod.master, audio=audio, name=name, target=target, ceiling=ceiling, platform=platform, fmt=format)
+
+
+@mcp.tool()
+def audio_place(item: str, audio: str, name: str, room: str = "none", distance: float = 0, side: float = 0, through: str = "none", echo: str = "", wet: float = 0.3, project: str = "closemind") -> str:
+    """Put a sound in the scene (free, local): for sounds that belong to the picture, a character line, a phone call, a hit that needs a tail; the narration is never placed. room: none, small, medium, large, hall, or an impulse-response wav under the item; wet: how much room, 0 to 1. distance: 0 close to 1 far (quieter, duller, more room). side: -1 left to 1 right. through: none, phone, radio, tv, wall, underwater. echo: "delay_ms,decay,repeats" for distinct repeats, for example "300,0.5,3". Writes work/audio/<name>.wav (stereo) and the .ab.wav excerpt."""
+    return _audio(project, item, audio_mod.place, audio=audio, name=name, room=room, distance=distance, side=side, through=through, echo=echo, wet=wet)
 
 
 @mcp.tool()

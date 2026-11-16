@@ -199,5 +199,38 @@
   "video": {
     "_about": "local video tools (free): frames from a clip for continuation and for looking.",
     "frame_format": "png"
+  },
+  "audio": {
+    "_about": "local audio tools (free, deterministic): measure, clean, tame, level, marks, fit, cut, tighten, extract, master, place. These are defaults; every knob is the agent's to set for the style or the request.",
+    "rate": 48000,
+    "excerpt_seconds": 8,
+    "rumble_hz": 80,
+    "rumble_note": "the high-pass in audio_clean: 80 for speech, 40 for music and effects, 0 to skip",
+    "noise_reduction_db": 12,
+    "targets_lufs": {
+      "speech": -16,
+      "music": -18,
+      "effect": -20,
+      "ambience": -24
+    },
+    "targets_note": "audio_level targets per stem kind, before the mix; the mix's own levels live in the audio plan",
+    "ceiling_dbtp": -1.0,
+    "platforms": {
+      "default": {
+        "lufs": -14,
+        "true_peak_dbtp": -1
+      },
+      "youtube": {
+        "lufs": -14,
+        "true_peak_dbtp": -1
+      },
+      "podcast": {
+        "lufs": -16,
+        "true_peak_dbtp": -1
+      }
+    },
+    "platforms_note": "audio_master targets; the platform skill may say otherwise for a format, then pass target= and ceiling=",
+    "noise_floor_offset_db": 10,
+    "noise_note": "audio_clean sets the denoiser's floor this far above the measured noise floor; measured 16 Nov 2026 on speech with -45 dBFS hiss: at +10 the hiss drops 12 dB (amount 12) to 27 dB (amount 30) and the speech loses under 1 dB of presence and air; at +20 the air loses 4 dB"
   }
 }

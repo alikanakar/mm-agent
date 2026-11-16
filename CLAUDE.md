@@ -28,6 +28,7 @@ tools/render.py       render, stitch (free, local; parallel at beats, sound from
 tools/machine.py      what this machine can carry: cores, memory, render processes
 tools/checks.py       check, motion, audio_profile (free, local)
 tools/stems.py        stems, loudness (ffmpeg from the audio plan, no video; free, local)
+tools/audio.py        audio_measure, clean, tame, level, marks, fit, cut, tighten, extract, master, place (ffmpeg + numpy; free, local; every knob is the agent's)
 tools/variety.py      variety_check on a shot list (free)
 tools/config.py       loads tools/models.json and the brand override
 tools/envkeys.py      loads the root .env into the environment once at server start; the shell's own variables win

@@ -208,7 +208,7 @@ def _words(al: dict) -> list[dict]:
     return words
 
 
-def stt(item: Path, cfg: dict, budget_usd: float, file: str, estimate_only: bool = False) -> dict:
+def stt(item: Path, cfg: dict, budget_usd: float, file: str, estimate_only: bool = False, diarize: bool = False) -> dict:
     c = cfg["stt"]
     src = (item / file) if (item / file).is_file() else Path(file)
     if not src.is_file():
@@ -216,7 +216,7 @@ def stt(item: Path, cfg: dict, budget_usd: float, file: str, estimate_only: bool
     seconds = media_seconds(src)
     usd = round(seconds / 3600 * float(c["usd_per_hour"]), 4)
     out = item / "work" / "audio" / (src.stem + ".transcript.json")
-    h = hashlib.sha256(c["model_id"].encode() + src.read_bytes()).hexdigest()
+    h = hashlib.sha256(c["model_id"].encode() + (b"diarize" if diarize else b"") + src.read_bytes()).hexdigest()
     if estimate_only:
         return {"estimate_usd": usd, "seconds": seconds, "cached": _cached(item, h) is not None}
     cached = _cached(item, h)
@@ -226,10 +226,11 @@ def stt(item: Path, cfg: dict, budget_usd: float, file: str, estimate_only: bool
     raw, headers = _post(api_key(cfg), "/speech-to-text", multipart=[
         ("model_id", c["model_id"], None, None),
         ("timestamps_granularity", "word", None, None),
+    ] + ([("diarize", "true", None, None)] if diarize else []) + [
         ("file", src.read_bytes(), src.name, "application/octet-stream"),
     ])
     data = json.loads(raw)
-    words = [{"text": w["text"], "start": w.get("start"), "end": w.get("end")} for w in data.get("words", []) if w.get("type") == "word"]
+    words = [{"text": w["text"], "start": w.get("start"), "end": w.get("end"), **({"speaker": w.get("speaker_id")} if diarize else {})} for w in data.get("words", []) if w.get("type") == "word"]
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"text": data.get("text", ""), "language": data.get("language_code"), "words": words}, ensure_ascii=False, indent=0), encoding="utf-8")
     _receipt(item, {"ts": _now(), "tool": "stt", "file": str(out.relative_to(item)), "model": c["model_id"], "source": str(src),

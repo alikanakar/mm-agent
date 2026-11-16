@@ -182,14 +182,18 @@ def _band_frames_db(P: np.ndarray, lo: float, hi: float) -> np.ndarray:
     return 10 * np.log10(P[:, m].sum(axis=1) + 1e-12)
 
 
+def _active(tot_db: np.ndarray) -> np.ndarray:
+    """Moments that carry sound: within 50 dB of the loudest moment and above -80 dBFS-ish; a file loud throughout is active throughout."""
+    return (tot_db > tot_db.max() - 50) & (tot_db > -140)
+
+
 def _spectrum(x: np.ndarray) -> dict:
     """Band balance over the whole file and the sharp spots: per-frame share of the harsh and sibilance bands."""
     X = _stft(x)
     P = np.abs(X) ** 2
     tot = P.sum(axis=1) + 1e-12
     tot_db = 10 * np.log10(tot)
-    floor = float(np.percentile(tot_db, 10))
-    active = tot_db > floor + 10
+    active = _active(tot_db)
     total_power = float(P.sum())
     bands = {}
     for k, (lo, hi) in BANDS.items():
@@ -322,8 +326,7 @@ def _duck_band(x: np.ndarray, lo: float, hi: float, amount: float, threshold: st
     P = np.abs(X) ** 2
     tot_db = 10 * np.log10(P.sum(axis=1) + 1e-12)
     share = _band_frames_db(P, lo, hi) - tot_db  # the band's dB below the moment's total, as audio_measure reports it
-    floor = float(np.percentile(tot_db, 10))
-    active = tot_db > floor + 10
+    active = _active(tot_db)
     if active.sum() == 0:
         return x, {"threshold_db": None, "cut_seconds": 0, "max_cut_db": 0}
     thr = float(np.median(share[active])) + 4.0 if threshold == "auto" else float(threshold)
@@ -602,10 +605,17 @@ def fit(item: Path, cfg: dict, audio: str, name: str, length: float, how: str = 
             if cands:
                 point = max(cands)
         elif at == "beat":
-            t = marks(item, str(src), kind="beats").get("tempo") or {}
-            beats = [b for b in t.get("beats", []) if b >= total * 0.5]
+            mk = marks(item, str(src), kind="beats,hits", min_gap=0.05)
+            beats = [b for b in (mk.get("tempo") or {}).get("beats", []) if b >= total * 0.5]
             if beats:
                 point = beats[-1]
+            else:  # too short for a tempo: the next hit the pattern implies, from the hits' median spacing
+                hits = [h["at"] for h in mk.get("hits", [])]
+                if len(hits) >= 2:
+                    gaps = sorted(hits[i + 1] - hits[i] for i in range(len(hits) - 1))
+                    nxt = hits[-1] + gaps[len(gaps) // 2]
+                    point = nxt if nxt <= total else hits[-1]
+                    did["loop_from_hits"] = True
         did["loop_point"] = round(point, 3)
         chain = f"aloop=loop=-1:size={int(point * RATE)},atrim=end={length:.3f}"
         if fade > 0:

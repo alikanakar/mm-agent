@@ -258,7 +258,16 @@ def _edges(m: np.ndarray) -> dict:
         own = spec_share(a, b)
         return {"at": round(a * step, 3), "seconds": round(length, 3), "gap_to_body_seconds": round(gap, 3), "level_dbfs": round(float(r[a:b].max()), 1), "brighter_than_body_db": round(own - body_share, 1)}
     first, last = merged[0], merged[-1]
+    def abrupt(seg: np.ndarray, reverse: bool) -> dict:
+        """How the file starts or ends: the level of its very first (last) sample, and how long the ramp from (to) nothing is."""
+        a = np.abs(seg[::-1] if reverse else seg)
+        edge_db = 20 * math.log10(float(a[0]) + 1e-9)
+        peak = float(np.abs(m).max()) + 1e-9
+        over = np.flatnonzero(a > peak * 0.1)
+        ramp_ms = round(float(over[0]) / RATE * 1000, 1) if len(over) else round(len(a) / RATE * 1000, 1)
+        return {"first_sample_db": round(edge_db, 1), "ramp_ms": ramp_ms, "click": bool(edge_db > -40)}
     return {"lead_seconds": round(first[0] * step, 3), "trail_seconds": round(max(0.0, len(m) / RATE - last[1] * step), 3), "sounds": len(merged),
+            "start": abrupt(m[: RATE // 10], False), "end": abrupt(m[-RATE // 10:], True),
             "start_blip": blip(first, merged[1] if len(merged) > 1 else None), "end_blip": blip(last, merged[-2] if len(merged) > 1 else None)}
 
 
@@ -518,7 +527,8 @@ def level(item: Path, cfg: dict, audio: str, name: str, target: float = 0.0, by:
         env[:] = 10 ** (gain / 20)
         did["gain_db"] = round(gain, 1)
     y = x * env[:, None]
-    _write(out, y, f"alimiter=limit={10 ** (ceiling / 20):.4f}:level=false:attack=5:release=50")
+    # the limiter looks 5 ms ahead and delays the sound by that much: pad the end, limit, then drop the 5 ms of silence at the start
+    _write(out, y, f"apad=pad_dur=0.005,alimiter=limit={10 ** (ceiling / 20):.4f}:level=false:attack=5:release=50,atrim=start=0.005,asetpts=PTS-STARTPTS")
     did["ceiling_dbtp"] = ceiling
     return _finish(item, src, out, before, max(0.0, at), {"did": did})
 

@@ -574,7 +574,7 @@ def marks(item: Path, audio: str, kind: str = "all", min_gap: float = 1.0) -> di
         hits, last = [], -1.0
         for i in range(2, len(flux) - 2):
             t = i * step
-            if flux[i] > thr and flux[i] == flux[i - 2: i + 3].max() and t - last >= 0.1:
+            if flux[i] > thr and flux[i] == flux[i - 2: i + 3].max() and t - last >= 0.04:  # 40 ms apart at least: a fast mechanical pattern still counts
                 hits.append({"at": round(t, 3), "strength": round(float(flux[i]), 2)})
                 last = t
         res["hits"] = hits[:400]

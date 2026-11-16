@@ -203,7 +203,6 @@
   "audio": {
     "_about": "local audio tools (free, deterministic): measure, clean, tame, level, marks, fit, cut, tighten, extract, master, place. These are defaults; every knob is the agent's to set for the style or the request.",
     "rate": 48000,
-    "excerpt_seconds": 8,
     "rumble_hz": 80,
     "rumble_note": "the high-pass in audio_clean: 80 for speech, 40 for music and effects, 0 to skip",
     "noise_reduction_db": 12,

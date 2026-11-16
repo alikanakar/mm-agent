@@ -1,8 +1,7 @@
 """Local audio tools (free, deterministic): measure, clean, tame, level, marks, fit, cut, tighten, extract, master, place.
 ffmpeg does the filtering; numpy does the analysis and the sample-accurate edits. Every tool that changes sound writes
-work/audio/<name>.wav (24-bit, 48 kHz), never over an existing file, plus work/audio/<name>.ab.wav: eight seconds before,
-one second of silence, the same eight seconds after, taken from the spot the tool worked hardest on. The numbers before
-and after come back with the result. Defaults come from the `audio` section of models.json; every knob is the agent's.
+work/audio/<name>.wav (24-bit, 48 kHz), never over an existing file, and returns the numbers before and after plus the
+time it worked hardest at, so the human can be pointed to the spot. The original stays beside it. Defaults come from the `audio` section of models.json; every knob is the agent's.
 """
 from __future__ import annotations
 
@@ -262,22 +261,9 @@ def _summary(m: dict) -> dict:
             "harsh_p95_db": m["harsh"]["p95_db"], "harsh_spikes": m["harsh"].get("spike_count", 0), "sibilance_p95_db": m["sibilance"]["p95_db"], "seconds": m["seconds"]}
 
 
-def _ab(item: Path, before: Path, after: Path, out_stem: Path, at: float, seconds: float) -> str:
-    """<name>.ab.wav: `seconds` of the original from `at`, one second of silence, the same stretch processed."""
-    out = out_stem.with_name(out_stem.stem + ".ab.wav")
-    fmt = f"aformat=sample_fmts=fltp:sample_rates={RATE}:channel_layouts=stereo"
-    g = (f"[0:a]atrim=start={at:.3f}:end={at + seconds:.3f},asetpts=PTS-STARTPTS,{fmt}[a];"
-         f"anullsrc=r={RATE}:cl=stereo,atrim=end=1,{fmt}[s];"
-         f"[1:a]atrim=start={at:.3f}:end={at + seconds:.3f},asetpts=PTS-STARTPTS,{fmt}[b];"
-         f"[a][s][b]concat=n=3:v=0:a=1[out]")
-    _ff(["-i", str(before), "-i", str(after), "-filter_complex", g, "-map", "[out]", "-c:a", "pcm_s16le", str(out)])
-    return _rel(item, out)
-
-
-def _finish(item: Path, src: Path, out: Path, before: dict, at: float, excerpt_s: float, extra: dict) -> dict:
+def _finish(item: Path, src: Path, out: Path, before: dict, at: float, extra: dict) -> dict:
     after = measure(item, str(out), picture=False)
-    at = max(0.0, min(at, max(0.0, before["seconds"] - excerpt_s)))
-    return {"file": _rel(item, out), "source": _rel(item, src), "before": _summary(before), "after": _summary(after), "excerpt": _ab(item, src, out, out, at, excerpt_s), "excerpt_at": round(at, 2), **extra}
+    return {"file": _rel(item, out), "source": _rel(item, src), "before": _summary(before), "after": _summary(after), "worked_hardest_at": round(max(0.0, at), 2), **extra}
 
 
 def _cfg(cfg: dict) -> dict:
@@ -326,7 +312,7 @@ def clean(item: Path, cfg: dict, audio: str, name: str, noise: str = "auto", noi
     _filter_to(src, out, ",".join(chain))
     out.with_name(out.stem + ".noise-sample.txt").unlink(missing_ok=True)
     at = before["quietest_second_at"] - 2 if "noise_reduction_db" in did else 0.0
-    return _finish(item, src, out, before, max(0.0, at), float(a.get("excerpt_seconds", 8)), {"did": did})
+    return _finish(item, src, out, before, max(0.0, at), {"did": did})
 
 
 # ---------- tame ----------
@@ -393,7 +379,7 @@ def tame(item: Path, cfg: dict, audio: str, name: str, what: str = "harsh", amou
         did.update(info)
         if info.get("busiest_at") is not None:
             at = info["busiest_at"] - 3
-    return _finish(item, src, out, before, max(0.0, at), float(a.get("excerpt_seconds", 8)), {"did": did})
+    return _finish(item, src, out, before, max(0.0, at), {"did": did})
 
 
 # ---------- level ----------
@@ -488,7 +474,7 @@ def level(item: Path, cfg: dict, audio: str, name: str, target: float = 0.0, by:
     y = x * env[:, None]
     _write(out, y, f"alimiter=limit={10 ** (ceiling / 20):.4f}:level=false:attack=5:release=50")
     did["ceiling_dbtp"] = ceiling
-    return _finish(item, src, out, before, max(0.0, at), float(a.get("excerpt_seconds", 8)), {"did": did})
+    return _finish(item, src, out, before, max(0.0, at), {"did": did})
 
 
 # ---------- marks ----------
@@ -826,4 +812,4 @@ def place(item: Path, cfg: dict, audio: str, name: str, room: str = "none", dist
         y = y * (0.98 / peak)
         did["trimmed_db"] = round(20 * math.log10(0.98 / peak), 1)
     _write(out, y, af)
-    return _finish(item, src, out, before, 0.0, float(a.get("excerpt_seconds", 8)), {"did": did})
+    return _finish(item, src, out, before, 0.0, {"did": did})

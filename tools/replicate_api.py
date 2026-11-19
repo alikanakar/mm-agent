@@ -145,7 +145,7 @@ def _version(key: str, model: str) -> str:
     return v
 
 
-def _predict(key: str, model: str, inp: dict, official: bool) -> dict:
+def _predict(key: str, model: str, inp: dict, official: bool, wait_s: int = 300) -> dict:
     headers = {"Content-Type": "application/json", "Prefer": "wait=60"}
     if official:
         url, body = f"{API}/models/{model}/predictions", {"input": inp}
@@ -161,10 +161,11 @@ def _predict(key: str, model: str, inp: dict, official: bool) -> dict:
                 continue
             raise
     pred = json.loads(raw)
-    for _ in range(150):
+    t0 = time.time()
+    while time.time() - t0 < wait_s:  # a model's `wait_s` in models.json raises this: video generation takes minutes
         if pred.get("status") in ("succeeded", "failed", "canceled"):
             break
-        time.sleep(2)
+        time.sleep(2 if time.time() - t0 < 60 else 10)
         raw, _ = _req(key, "GET", pred["urls"]["get"])
         pred = json.loads(raw)
     if pred.get("status") != "succeeded":
@@ -268,7 +269,7 @@ def run(item: Path, cfg: dict, budget_usd: float, name: str, model: str, input: 
             return {"files": [], "text": r["text"], "usd": 0, "cached": True, "metrics": r.get("metrics")}
     _guard(item, cfg, budget_usd, usd, model, task)
     key = token(cfg)
-    pred = _predict(key, model, _resolve_inputs(key, item, input), official=bool(mc.get("official", False)))
+    pred = _predict(key, model, _resolve_inputs(key, item, input), official=bool(mc.get("official", False)), wait_s=int(mc.get("wait_s", 300)))
     urls = _urls(pred.get("output"))
     files = []
     for i, u in enumerate(urls):
@@ -453,6 +454,38 @@ def generate_background(item: Path, cfg: dict, budget_usd: float, image: str, na
         inp["seed"] = int(seed)
     res = run(item, cfg, budget_usd, f"{name}-bg", m, inp, kind="images", task="generate-bg", estimate_only=estimate_only)
     res["model"] = m
+    return res
+
+
+def generate_video(item: Path, cfg: dict, budget_usd: float, name: str, prompt: str, seconds: int = 5, resolution: str = "480p", aspect: str = "16:9", image: str = "", negative: str = "", seed: int | None = None, expand: bool = False, model: str = "", estimate_only: bool = False) -> dict:
+    """A clip from a prompt, or from a first-frame image guided by the prompt. Priced per second of output by resolution."""
+    m = task_model(cfg, "video-gen", model)
+    mc = cfg.get("models", {}).get(m, {})
+    resolution = resolution.lower()
+    rates = mc.get("usd_per_second", {})
+    if resolution not in rates:
+        raise ReplicateError(f"resolution must be one of {', '.join(rates)}")
+    seconds = int(seconds)
+    lo, hi = mc.get("seconds_range", [2, 30])
+    if not lo <= seconds <= hi:
+        raise ReplicateError(f"seconds must be {lo} to {hi}")
+    if aspect not in ("adaptive", "16:9", "9:16", "1:1", "4:3", "3:4"):
+        raise ReplicateError("aspect must be adaptive, 16:9, 9:16, 1:1, 4:3 or 3:4")
+    if not prompt.strip():
+        raise ReplicateError("generate_video needs a prompt")
+    inp: dict = {"prompt": prompt, "duration": seconds, "resolution": resolution, "aspect_ratio": aspect, "enable_prompt_expansion": bool(expand)}
+    if image:
+        inp["image"] = _url_input(item, image, "first frame")  # the image's aspect then wins over `aspect`
+    if negative:
+        inp["negative_prompt"] = negative
+    if seed is not None and int(seed) >= 0:
+        inp["seed"] = int(seed)
+    usd = round(float(rates[resolution]) * seconds, 4)
+    res = run(item, cfg, budget_usd, f"{name}-{resolution}", m, inp, kind="video", task="video-gen", estimate_only=estimate_only, usd_override=usd)
+    res.update({"model": m, "seconds": seconds, "resolution": resolution, "aspect": "from the image" if image else aspect})
+    if not estimate_only and res.get("files"):
+        res["file"] = res["files"][0]
+        res["note"] = "H.264 30 fps 8-bit with the model's own soundtrack; plays in the composition as is (the render mutes clips; audio_extract pulls the sound when wanted). Look at it with video_frames before relying on it"
     return res
 
 

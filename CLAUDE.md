@@ -20,7 +20,7 @@ WORKFLOW.md           stages, gates, item folder, plan template, log lines
 skills/               one folder per skill, five kinds: craft-*, register-*, format-*, platform-*, check
 tools/server.py       the MCP server. The only file that defines tools. Implementation lives in the modules below.
 tools/eleven.py       tts, stt, music, sfx (ElevenLabs, paid)
-tools/replicate_api.py  replicate, face_crop, generate_background, upscale_image, upscale_video, remove_background_video, replicate_model_info (Replicate; task tools read their model from replicate.tasks)
+tools/replicate_api.py  replicate, face_crop, generate_video, generate_background, upscale_image, upscale_video, remove_background_video, video_describe, replicate_model_info (Replicate; task tools read their model from replicate.tasks)
 tools/stock.py        stock_search, stock_fetch (Wikimedia Commons, free)
 tools/images.py       working_copy, trim, remove_background with local rembg (free)
 tools/video.py        video_frames: first, last and timed frames from a clip (free)

@@ -139,6 +139,22 @@
         "verified": "2026-11-12",
         "note": "the default for video-describe (chosen 12 Nov): on the same 9-minute piece at 1 fps it understood the structure, the guiding-question device and the ending for 0.078, where 3-flash described only the surface for 0.026. video understanding, for reading a reference when planning; not a render checker. Tested 12 Nov on a 9-minute piece: at 1 fps a true but shallow description for 0.026 (91 tokens a second: 66 a frame at the wrapper's low resolution plus 25 audio); at 5 fps slightly more picture detail for 0.098. As a checker it misread small text and reported it as sure, and missed a ten-second frozen backdrop, so that use was removed. Same inputs on both: prompt, images (10), videos (10), video_fps, audio, system_instruction, thinking_level, temperature, top_p, max_output_tokens; no JSON mode and no resolution setting on the wrapper. Our tool sends a 480p copy, caps output at 4000 tokens, asks for JSON in the prompt. 6 Nov: the wrapper's video path was down for a day, every file type failed at its 'Uploading to Gemini Files API' step",
         "tokens_per_still": 1120
+      },
+      "alibaba/wan-3": {
+        "usd_per_second": {
+          "480p": 0.035,
+          "720p": 0.07,
+          "1080p": 0.14
+        },
+        "price_unit": "second of output video, by resolution (the page's pricing boxes, 19 Nov 2026); estimate = rate x requested seconds",
+        "seconds_range": [
+          2,
+          30
+        ],
+        "wait_s": 1500,
+        "official": true,
+        "verified": "2026-11-19",
+        "note": "Wan 3.0 text-to-video and image-to-video. Inputs prompt, image (first frame, jpg/png/bmp/webp up to 10 MB, its aspect wins), negative_prompt, resolution 480p/720p/1080p (page default 1080p; ours 480p), aspect_ratio adaptive/16:9/9:16/1:1/4:3/3:4 (ours 16:9), duration 2-30 whole seconds, enable_prompt_expansion (page default on; ours off), seed. Output: one mp4, H.264 30 fps 8-bit, with a generated stereo AAC soundtrack. Slow: example runs took 277 s for 10 s at 1080p, 822 s for 30 s, 322 s for 5 s with expansion; wait_s covers 25 minutes"
       }
     },
     "caps": {
@@ -151,7 +167,8 @@
       "upscale-image": 0.3,
       "upscale-video": 1.0,
       "remove-bg-video": 1.0,
-      "video-describe": 0.5
+      "video-describe": 0.5,
+      "video-gen": 1.0
     },
     "tasks": {
       "_about": "task name -> the model that does it. A task tool reads its model here; swapping a model is one line. Named after what the plan needs, not after models.",
@@ -162,7 +179,8 @@
       "upscale-image": "topazlabs/image-upscale",
       "upscale-video": "topazlabs/video-upscale",
       "remove-bg-video": "bria/video-remove-background",
-      "video-describe": "google/gemini-3.5-flash"
+      "video-describe": "google/gemini-3.5-flash",
+      "video-gen": "alibaba/wan-3"
     }
   },
   "commons": {

@@ -1,7 +1,7 @@
 """mm-agent tools, exposed as one MCP server (stdio). This file is the only place tools are defined; modules implement them.
 
 Structure: create_item, record_gate, ledger_rebuild, ledger_query.
-Money: tts, stt, music, sfx (ElevenLabs, eleven.py); replicate, face_crop (Replicate, replicate_api.py).
+Money: tts, stt, music, sfx (ElevenLabs, eleven.py); replicate, face_crop, generate_video and the other task tools (Replicate, replicate_api.py).
 Archive: stock_search, stock_fetch (Wikimedia Commons, stock.py; policy unrestricted or credited).
 Local and free: render, stitch (render.py); check, audio_profile (checks.py); working_copy, trim (images.py); audio_* (audio.py); source_check (research.py).
 Config is two layers: tools/models.json (core) with the brand's models.json over it (config.py).
@@ -258,6 +258,12 @@ def face_crop(item: str, image: str, name: str, pad: float = 0.35, model: str = 
 def generate_background(item: str, image: str, name: str, prompt: str = "", reference: str = "", negative: str = "", seed: int = -1, keep_size: bool = True, model: str = "", estimate_only: bool = False, project: str = "closemind") -> str:
     """Put a new background behind the subject of a still, from a prompt or a reference picture (one of the two), writing work/images/<name>-bg.<ext>. Paid per output image, cached. keep_size=true keeps the input size, else the output is about 1 MP. image and reference: a file under the item or a public https URL. The subject is cut out by the model; give it a picture with a clear subject. The model is the generate-bg task's in models.json; model= tries another listed one. estimate_only=true shows the cost."""
     return _replicate(project, item, replicate_api.generate_background, image=image, name=name, prompt=prompt, reference=reference, negative=negative, seed=(None if seed < 0 else seed), keep_size=keep_size, model=model, estimate_only=estimate_only)
+
+
+@mcp.tool()
+def generate_video(item: str, name: str, prompt: str, seconds: int = 5, resolution: str = "480p", aspect: str = "16:9", image: str = "", negative: str = "", seed: int = -1, expand: bool = False, model: str = "", estimate_only: bool = False, project: str = "closemind") -> str:
+    """A generated clip under work/video/ from a prompt (paid per second of output by resolution: 480p 0.035, 720p 0.07, 1080p 0.14; 5 s at 480p is 0.175). seconds 2 to 30. aspect 16:9 (default), 9:16, 1:1, 4:3, 3:4 or adaptive. image: a first frame under the item or a URL; the clip starts on it and keeps its aspect. negative: what to leave out. seed: -1 random, a number repeats a result. expand=true lets the model rewrite the prompt (off by default; write the shot yourself). Output is H.264 30 fps with the model's own sound; it plays in the composition as is. Slow: about a minute per second of output at 1080p; the call waits. Generated people are invented and never resemble a real person; a realistic clip is marked and disclosed per the people-and-marks rule. estimate_only=true shows the cost first; look at the result with video_frames."""
+    return _replicate(project, item, replicate_api.generate_video, name=name, prompt=prompt, seconds=seconds, resolution=resolution, aspect=aspect, image=image, negative=negative, seed=(None if seed < 0 else seed), expand=expand, model=model, estimate_only=estimate_only)
 
 
 @mcp.tool()

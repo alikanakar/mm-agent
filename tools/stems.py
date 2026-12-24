@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import math
+import shutil
 import struct
 import subprocess
 import time
@@ -18,6 +19,29 @@ RATE = 48000
 
 class StemsError(Exception):
     pass
+
+
+def _expected_bytes(total: int, fps: int) -> int:
+    """A stem is pcm_s16le, 48 kHz stereo, exactly total/fps seconds long: its size is arithmetic, not an estimate."""
+    return int(total / fps * RATE * 2 * 2) + 44
+
+
+def _size_guard(path: Path, expected: int) -> None:
+    """A written file over expected +10% (+1 MiB floor) is deleted on the spot and the build stops: a runaway
+    write (the 295 GB music.wav of 0033, a disk-full ffmpeg loop) can never sit on disk unnoticed."""
+    limit = int(expected * 1.10) + 1_048_576
+    size = path.stat().st_size if path.exists() else 0
+    if size > limit:
+        path.unlink(missing_ok=True)
+        raise StemsError(f"{path.name} came out at {size:,} bytes where ~{expected:,} was expected (limit {limit:,}); the file is deleted — check the free disk and the plan, then rebuild")
+
+
+def _disk_guard(outdir: Path, expected: int, files: int) -> None:
+    """Refuse to start a build the disk cannot hold: the expected bytes for every file, doubled for headroom."""
+    need = expected * files * 2
+    free = shutil.disk_usage(outdir).free
+    if free < need:
+        raise StemsError(f"not enough free disk for the stems: {free:,} bytes free, {need:,} needed ({files} files x {expected:,} bytes, doubled for headroom)")
 
 
 def export_plan(item: Path, module: str) -> dict:
@@ -113,11 +137,15 @@ def stems(item: Path, cfg: dict, module: str = "work/scene/cues.ts", name: str =
     v = version or 1
     outdir = item / "work" / "stems" / f"{name}.v{v}"
     outdir.mkdir(parents=True, exist_ok=True)
+    stems_list = cfg.get("stems", ["voice", "music", "sfx", "ambience"])
+    expected = _expected_bytes(total, fps)
+    _disk_guard(outdir, expected, len(stems_list) + 1)
     files = {}
     times = {"plan_s": round(t1 - t0, 1)}
-    for stem in cfg.get("stems", ["voice", "music", "sfx", "ambience"]):
+    for stem in stems_list:
         ts = time.time()
         p = _stem(item, item / audio_dir, outdir, stem, [e for e in plan["entries"] if e["stem"] == stem], fps, total)
+        _size_guard(p, expected)
         files[stem] = str(p.relative_to(item))
         times[f"{stem}_s"] = round(time.time() - ts, 1)
     ts = time.time()
@@ -129,6 +157,7 @@ def stems(item: Path, cfg: dict, module: str = "work/scene/cues.ts", name: str =
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
         raise StemsError(f"mix failed: {r.stderr[-400:]}")
+    _size_guard(mix, expected)
     times["mix_s"] = round(time.time() - ts, 1)
     res = {"stems": files, "mix": str(mix.relative_to(item)), "entries": len(plan["entries"]), "seconds": round(total / fps, 1), "times": times, "plan": "work/audio-plan.json", "flags": []}
     if compare:

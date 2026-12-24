@@ -6,6 +6,7 @@ No network, no paid calls, nothing under projects/ is touched.
 """
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import sqlite3
@@ -16,6 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import envkeys  # noqa: E402
 import server  # noqa: E402
+import stems as stems_lib  # noqa: E402
 
 ORIG_ROOT, ORIG_PROJECTS = server.ROOT, server.PROJECTS
 FAILS: list[str] = []
@@ -211,6 +213,49 @@ def _(tmp):
             assert "NOPE" in str(e)
     finally:
         envkeys.ENV_FILE, envkeys._shell = orig_file, orig_shell
+
+
+# ---- stems guards and prune ----
+
+@case("stem size is arithmetic and the guard kills an oversized file")
+def _(tmp):
+    exp = stems_lib._expected_bytes(2714, 30)  # the 90.47 s school film
+    assert 17_000_000 < exp < 18_000_000, exp
+    ok = tmp / "voice.wav"; ok.write_bytes(b"\0" * exp)
+    stems_lib._size_guard(ok, exp)  # correct size passes untouched
+    assert ok.exists()
+    small_exp = 1000
+    runaway = tmp / "music.wav"; runaway.write_bytes(b"\0" * 2_200_000)  # over limit (1000*1.1 + 1 MiB)
+    try:
+        stems_lib._size_guard(runaway, small_exp)
+        assert False, "oversized file not caught"
+    except stems_lib.StemsError as e:
+        assert "deleted" in str(e) and not runaway.exists(), "file survived the guard"
+
+@case("the disk guard refuses an impossible build and allows a sane one")
+def _(tmp):
+    try:
+        stems_lib._disk_guard(tmp, 10**18, 5)
+        assert False, "impossible build not refused"
+    except stems_lib.StemsError as e:
+        assert "free disk" in str(e)
+    stems_lib._disk_guard(tmp, 1000, 5)  # sane: no error
+
+@case("prune_stems keeps the newest versions per name and frees the rest")
+def _(tmp):
+    mkproject(tmp, "acme")
+    server.create_item("film", project="acme")
+    stems_dir = server.PROJECTS / "acme" / "output" / "0001-film" / "work" / "stems"
+    for base, n in (("scene", 4), ("teaser", 1)):
+        for v in range(1, n + 1):
+            d = stems_dir / f"{base}.v{v}"; d.mkdir(parents=True)
+            (d / "mix.wav").write_bytes(b"\0" * 1000)
+    out = json.loads(server.prune_stems("0001-film", project="acme"))
+    assert out["deleted"] == ["scene.v1", "scene.v2"], out
+    assert set(out["kept"]) == {"scene.v3", "scene.v4", "teaser.v1"}, out
+    assert out["freed_bytes"] == 2000, out
+    out2 = json.loads(server.prune_stems("0001-film", project="acme"))
+    assert out2["deleted"] == [] and out2["freed_bytes"] == 0, out2
 
 
 if FAILS:

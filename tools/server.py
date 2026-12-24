@@ -221,9 +221,15 @@ def stt(item: str, file: str, estimate_only: bool = False, diarize: bool = False
 
 
 @mcp.tool()
-def music(item: str, name: str, prompt: str, length_ms: int, instrumental: bool = True, estimate_only: bool = False, library: bool = True, tags: str = "", project: str = "closemind") -> str:
-    """Generate a music cue with ElevenLabs Music from a text prompt. length_ms 3000 up to max_length_ms in models.json. Writes work/audio/<name>.mp3 and a receipt, and saves a copy with a sidecar into the brand's audio library (brand/assets/audio/music, index.md) unless library=false; tags is a short mood list for the index. Look in the library index before generating. Billed per minute; estimate_only=true returns the cost first."""
-    return _paid(project, item, eleven.music, name=name, prompt=prompt, length_ms=length_ms, instrumental=instrumental, estimate_only=estimate_only, library=library, tags=tags)
+def music(item: str, name: str, prompt: str, length_ms: int, instrumental: bool = True, estimate_only: bool = False, library: bool = True, tags: str = "", plan: str = "", project: str = "closemind") -> str:
+    """Generate a music cue with ElevenLabs Music from a text prompt, or from a composition plan (plan=path to a JSON plan under the item; sections with durations are enforced, and sections may carry conditioning_ref from music_upload). With a plan, length and price come from the plan and prompt/length_ms are ignored. length_ms 3000 up to max_length_ms in models.json. Writes work/audio/<name>.mp3 and a receipt, and saves a copy with a sidecar into the brand's audio library (brand/assets/audio/music, index.md) unless library=false; tags is a short mood list for the index. Look in the library index before generating. Billed per minute; estimate_only=true returns the cost first."""
+    return _paid(project, item, eleven.music, name=name, prompt=prompt, length_ms=length_ms, instrumental=instrumental, estimate_only=estimate_only, library=library, tags=tags, plan=plan)
+
+
+@mcp.tool()
+def music_upload(item: str, audio: str, name: str, project: str = "closemind") -> str:
+    """Upload a work/audio file to ElevenLabs as reference material for music generation (free). Returns a song_id and writes the extracted composition plan to work/audio/<name>.plan.json. Use the song_id in a plan's sections as conditioning_ref {song_id, range {start_ms, end_ms} up to 30000 ms, condition_strength low|medium|high|xhigh} to generate new sections in the uploaded piece's sound, or as a verbatim slice chunk {song_id, range}. Pass the edited plan to the music tool as plan=<path>."""
+    return _paid(project, item, eleven.music_upload, audio=audio, name=name)
 
 
 @mcp.tool()

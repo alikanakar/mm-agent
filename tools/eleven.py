@@ -238,21 +238,31 @@ def stt(item: Path, cfg: dict, budget_usd: float, file: str, estimate_only: bool
     return {"file": str(out.relative_to(item)), "text": data.get("text", ""), "seconds": seconds, "usd": usd, "cached": False}
 
 
-def music(item: Path, cfg: dict, budget_usd: float, name: str, prompt: str, length_ms: int, instrumental: bool = True, estimate_only: bool = False, library: bool = True, tags: str = "") -> dict:
+def music(item: Path, cfg: dict, budget_usd: float, name: str, prompt: str, length_ms: int, instrumental: bool = True, estimate_only: bool = False, library: bool = True, tags: str = "", plan: str = "") -> dict:
     c = cfg["music"]
+    plan_obj = None
+    if plan:
+        plan_path = item / plan
+        plan_obj = json.loads(plan_path.read_text(encoding="utf-8"))
+        sections = plan_obj.get("sections") or plan_obj.get("chunks") or []
+        plan_ms = sum(int(s.get("duration_ms") or s.get("durationMs") or 0) for s in sections)
+        if plan_ms:
+            length_ms = plan_ms
     if not (3000 <= length_ms <= int(c.get("max_length_ms", 120000))):
         raise ElevenError(f"music: length_ms must be 3000..{c.get('max_length_ms', 120000)}")
     usd = round(length_ms / 60000 * float(c["usd_per_minute"]), 4)
     name = _safe(name)
     out = item / "work" / "audio" / f"{name}.mp3"
-    h = hashlib.sha256(json.dumps([c["model_id"], prompt, length_ms, instrumental], sort_keys=True).encode()).hexdigest()
+    h = hashlib.sha256(json.dumps([c["model_id"], prompt, length_ms, instrumental, plan_obj], sort_keys=True).encode()).hexdigest()
     if estimate_only:
         return {"estimate_usd": usd, "cached": _cached(item, h) is not None}
     cached = _cached(item, h)
     if cached:
         return {"file": str(cached.relative_to(item)), "seconds": media_seconds(cached), "usd": 0, "cached": True}
     _guard(item, cfg, budget_usd, usd, "music")
-    raw, headers = _post(api_key(cfg), "/music", json_body={"prompt": prompt, "music_length_ms": length_ms, "model_id": c["model_id"], "force_instrumental": instrumental},
+    body = ({"composition_plan": plan_obj, "model_id": c["model_id"]} if plan_obj is not None
+            else {"prompt": prompt, "music_length_ms": length_ms, "model_id": c["model_id"], "force_instrumental": instrumental})
+    raw, headers = _post(api_key(cfg), "/music", json_body=body,
                          query={"output_format": c.get("output_format", "mp3_44100_128")})
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(raw)
@@ -262,6 +272,26 @@ def music(item: Path, cfg: dict, budget_usd: float, name: str, prompt: str, leng
     if library:
         res["library"] = _to_library(item, cfg, out, "music", {"name": name, "prompt": prompt, "seconds": length_ms / 1000, "loop": False, "tags": tags, "model": c["model_id"]})
     return res
+
+
+def music_upload(item: Path, cfg: dict, budget_usd: float, audio: str, name: str) -> dict:
+    """Upload a local file to ElevenLabs for inpainting/reference; free. Returns song_id and the extracted plan."""
+    c = cfg["music"]
+    src = item / audio
+    if not src.exists():
+        raise ElevenError(f"music_upload: {audio} not found")
+    name = _safe(name)
+    raw, headers = _post(api_key(cfg), "/music/upload", multipart=[
+        ("extract_composition_plan", c["model_id"], None, None),
+        ("file", src.read_bytes(), src.name, "audio/mpeg"),
+    ])
+    data = json.loads(raw)
+    out = item / "work" / "audio" / f"{name}.plan.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    _receipt(item, {"ts": _now(), "tool": "music_upload", "file": str(out.relative_to(item)), "model": c["model_id"], "source": audio,
+                    "usd": 0, "request_id": headers.get("request-id", "")})
+    return {"song_id": data.get("song_id", ""), "plan": str(out.relative_to(item)), "usd": 0}
 
 
 def sfx(item: Path, cfg: dict, budget_usd: float, name: str, text: str, duration_seconds: float, loop: bool = False, estimate_only: bool = False, library: bool = True, tags: str = "") -> dict:

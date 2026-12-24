@@ -1,0 +1,11 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "mm": {
+        "type": "local",
+        "command": [".venv/bin/python", "tools/server.py"]
+      }
+    }
+  }
+}

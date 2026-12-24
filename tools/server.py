@@ -1,6 +1,6 @@
 """mm-agent tools, exposed as one MCP server (stdio). This file is the only place tools are defined; modules implement them.
 
-Structure: create_item, record_gate, ledger_rebuild, ledger_query.
+Structure: create_project, create_item, move_item, record_gate, ledger_rebuild, ledger_query.
 Money: tts, stt, music, sfx (ElevenLabs, eleven.py); replicate, face_crop, generate_video and the other task tools (Replicate, replicate_api.py).
 Archive: stock_search, stock_fetch (Wikimedia Commons, stock.py; policy unrestricted or credited).
 Local and free: render, stitch (render.py); check, audio_profile (checks.py); working_copy, trim (images.py); audio_* (audio.py); source_check (research.py).
@@ -79,6 +79,31 @@ def _gate_lines(log: Path) -> list[dict]:
         if m:
             rows.append({"ts": m.group(1), "gate": m.group(2), "decision": m.group(3), "hash": m.group(4) or "", "note": m.group(5) or ""})
     return rows
+
+
+@mcp.tool()
+def create_project(name: str) -> str:
+    """Scaffold a new brand: projects/<name>/ with brand/ (stub BRAND.md, claims.md, taste.md, tokens.json, models.json; examples/; assets/ with logos, fonts, images, video, audio/foley, audio/music and the sound-library index), characters/, series/, ideas/, planning/, inbox/, output/, a project CLAUDE.md importing the brand files, a .env.example naming the keys a brand may own (they override the root .env for this project's calls), and an empty ledger. The stubs carry headings, not content — fill brand/BRAND.md first. Refuses when the folder exists. Returns the path, or a line starting with 'error:'."""
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    if not slug:
+        return "error: name must contain letters or digits"
+    p = PROJECTS / slug
+    if p.exists():
+        return f"error: projects/{slug} already exists"
+    for d in ["brand/examples", "brand/assets/logos", "brand/assets/fonts", "brand/assets/images", "brand/assets/video",
+              "brand/assets/audio/foley", "brand/assets/audio/music", "characters", "series", "ideas", "planning", "inbox", "output"]:
+        (p / d).mkdir(parents=True)
+    (p / "CLAUDE.md").write_text(f"# Project: {slug}\n\n@brand/BRAND.md\n@brand/claims.md\n@brand/taste.md\n", encoding="utf-8")
+    (p / "brand" / "BRAND.md").write_text(f"# {slug} — brand\n\n## Voice\n\n## Audience\n\n## Pillars\n", encoding="utf-8")
+    (p / "brand" / "claims.md").write_text("# Claims\n\nWhat we may say, and what we may not. One line per claim.\n", encoding="utf-8")
+    (p / "brand" / "taste.md").write_text("# Taste\n\nRules learned from corrections. Capped; on a conflict the latest wins.\n", encoding="utf-8")
+    (p / "brand" / "tokens.json").write_text(json.dumps({"_about": "the brand's visual tokens: colours, type, spacing, motion"}, indent=1) + "\n", encoding="utf-8")
+    (p / "brand" / "models.json").write_text(json.dumps({"_about": "brand overrides of tools/models.json: voices by role, defaults, licence policy, library paths",
+                                                         "elevenlabs": {"tts": {"voice_id": "", "voice_name": ""}}}, indent=1) + "\n", encoding="utf-8")
+    (p / "brand" / "assets" / "audio" / "index.md").write_text("# Sound library\n\nOne line per file: shelf/name · seconds · tags · prompt · from item.\n", encoding="utf-8")
+    (p / ".env.example").write_text("# keys this brand owns; they override the root .env for this project's calls\n# e.g. posting tokens, or provider keys for separate billing\nELEVENLABS_API_KEY=\nREPLICATE_API_TOKEN=\n", encoding="utf-8")
+    ledger_rebuild(project=slug)
+    return f"{str(p.relative_to(ROOT))} — fill brand/BRAND.md first"
 
 
 @mcp.tool()

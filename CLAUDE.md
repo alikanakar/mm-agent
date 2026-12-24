@@ -15,7 +15,7 @@ The prompt you are given outranks every file in this repo. When it contradicts a
 ## Where things are
 ```
 CLAUDE.md             this file
-.env                  the two secrets (ElevenLabs key, Replicate token), ignored by git; .env.example lists the names. Never print them.
+.env                  secrets, three layers per call: the shell wins, then the project's .env (brand-owned keys: posting tokens, separate billing), then this root .env (the shared provider keys). .env.example lists the names. Never print them.
 WORKFLOW.md           stages, gates, item folder, plan template, log lines
 skills/               one folder per skill, five kinds: craft-*, register-*, format-*, platform-*, check
 tools/server.py       the MCP server. The only file that defines tools. Implementation lives in the modules below.
@@ -31,7 +31,7 @@ tools/stems.py        stems, loudness (ffmpeg from the audio plan, no video; fre
 tools/audio.py        audio_measure, clean, tame, level, marks, fit, cut, tighten, extract, master, place (ffmpeg + numpy; free, local; every knob is the agent's)
 tools/variety.py      variety_check on a shot list (free)
 tools/config.py       loads tools/models.json and the brand override
-tools/envkeys.py      loads the root .env into the environment once at server start; the shell's own variables win
+tools/envkeys.py      resolves a secret per call: the shell, then the project's .env, then the root .env; project keys never cross projects
 tools/research.py     source_check (free)
 tools/models.json     core config: providers, model ids, prices, limits, verified dates
 tools/remotion/       vendor library (remotion-ui): primitives, lib, hooks. Do not edit.

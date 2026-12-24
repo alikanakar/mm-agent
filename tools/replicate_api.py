@@ -45,7 +45,7 @@ def load_config(project_dir: Path) -> dict:
 def token(cfg: dict) -> str:
     name = cfg.get("api_key_env", "REPLICATE_API_TOKEN")
     try:
-        return envkeys.secret(name)
+        return envkeys.secret(name, cfg.get("_project_dir"))
     except KeyError as e:
         raise ReplicateError(str(e))
 

@@ -45,7 +45,7 @@ def load_config(project_dir: Path) -> dict:
 def api_key(cfg: dict) -> str:
     name = cfg.get("api_key_env", "ELEVENLABS_API_KEY")
     try:
-        return envkeys.secret(name)
+        return envkeys.secret(name, cfg.get("_project_dir"))
     except KeyError as e:
         raise ElevenError(str(e))
 

@@ -14,6 +14,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import envkeys  # noqa: E402
 import server  # noqa: E402
 
 ORIG_ROOT, ORIG_PROJECTS = server.ROOT, server.PROJECTS
@@ -159,6 +160,57 @@ def _(tmp):
     mkproject(tmp, "zenith")
     out = server.move_item("0009-nothing", to_project="zenith", project="acme")
     assert out.startswith("error:"), out
+
+
+# ---- create_project ----
+
+@case("create_project scaffolds the documented tree and the project works at once")
+def _(tmp):
+    out = server.create_project("Acme Brand!")
+    assert out.startswith("projects/acme-brand"), out
+    p = server.PROJECTS / "acme-brand"
+    for d in ["brand/examples", "brand/assets/logos", "brand/assets/fonts", "brand/assets/images", "brand/assets/video",
+              "brand/assets/audio/foley", "brand/assets/audio/music", "characters", "series", "ideas", "planning", "inbox", "output"]:
+        assert (p / d).is_dir(), f"missing {d}"
+    for f in ["CLAUDE.md", "brand/BRAND.md", "brand/claims.md", "brand/taste.md", "brand/tokens.json",
+              "brand/models.json", "brand/assets/audio/index.md", ".env.example", "ledger.sqlite"]:
+        assert (p / f).is_file(), f"missing {f}"
+    item = server.create_item("hello", project="acme-brand")
+    assert item.endswith("0001-hello"), item
+
+@case("create_project refuses an existing name and a garbage name")
+def _(tmp):
+    server.create_project("acme")
+    out = server.create_project("acme")
+    assert out.startswith("error:") and "exists" in out, out
+    out2 = server.create_project("!!!")
+    assert out2.startswith("error:"), out2
+
+
+# ---- secrets: shell > project .env > root .env ----
+
+@case("secrets resolve shell over project over root, and never cross projects")
+def _(tmp):
+    (tmp / ".env").write_text("K1=root1\nK2=root2\nK3=root3\n")
+    a = tmp / "projects" / "acme"; a.mkdir(parents=True)
+    (a / ".env").write_text("K2=proj2\nK3=proj3\n")
+    b = tmp / "projects" / "zenith"; b.mkdir(parents=True)
+    orig_file, orig_shell = envkeys.ENV_FILE, envkeys._shell
+    envkeys.ENV_FILE = tmp / ".env"
+    envkeys._shell = {"K3": "shell3"}
+    try:
+        assert envkeys.secret("K1", a) == "root1", "root fallback"
+        assert envkeys.secret("K2", a) == "proj2", "project overrides root"
+        assert envkeys.secret("K3", a) == "shell3", "shell overrides both"
+        assert envkeys.secret("K2") == "root2", "no project named: root"
+        assert envkeys.secret("K2", b) == "root2", "A's key invisible to B"
+        try:
+            envkeys.secret("NOPE", a)
+            assert False, "missing key did not raise"
+        except KeyError as e:
+            assert "NOPE" in str(e)
+    finally:
+        envkeys.ENV_FILE, envkeys._shell = orig_file, orig_shell
 
 
 if FAILS:

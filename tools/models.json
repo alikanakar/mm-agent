@@ -4,6 +4,7 @@
     "api_key_env": "ELEVENLABS_API_KEY",
     "tts": {
       "model_id": "eleven_v4_turbo",
+      "speed_effective": false,
       "verified": "2026-10-28",
       "language_code": "en",
       "output_format": "mp3_44100_128",

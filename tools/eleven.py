@@ -144,7 +144,9 @@ def tts(item: Path, cfg: dict, budget_usd: float, name: str, text: str, previous
     c = dict(cfg["tts"])
     if voice:  # a key of tts.voices in models.json, or a raw voice id
         c["voice_id"] = c.get("voices", {}).get(voice, {}).get("voice_id", voice)
-    if speed:  # 0.7 .. 1.2; 0 keeps the brand default
+    if speed:  # honored only when the configured model supports it; 0 keeps the configured default
+        if not c.get("speed_effective", True):
+            raise ElevenError(f"tts: {c['model_id']} ignores the speed setting; cut words, steer pace with bracketed tags, or time-fit the take (audio fit how=stretch)")
         if not (0.7 <= speed <= 1.2):
             raise ElevenError("tts: speed must be 0.7..1.2")
         c["voice_settings"] = {**(c.get("voice_settings") or {}), "speed": speed}

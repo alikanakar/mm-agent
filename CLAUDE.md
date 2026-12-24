@@ -45,7 +45,7 @@ projects/<name>/      one folder per brand; the whole projects/ folder stays out
   output/NNNN-slug/   one folder per item
   ledger.sqlite       index of output/, rebuilt by tool, never edited
 ```
-Default project: `projects/closemind/`.
+When a call names no project, the engine uses the only folder under `projects/`; with several, it refuses and lists them — the agent then names one, from the brief or by asking at Clarify.
 
 @WORKFLOW.md
 

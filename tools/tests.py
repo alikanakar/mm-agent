@@ -1,0 +1,167 @@
+"""Self-tests for the free, local plumbing: project resolution and move_item.
+
+Run: .venv/bin/python tools/tests.py — builds throwaway project trees in a temp dir,
+points server.PROJECTS at them, and asserts the intended behaviour of each case.
+No network, no paid calls, nothing under projects/ is touched.
+"""
+from __future__ import annotations
+
+import re
+import shutil
+import sqlite3
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import server  # noqa: E402
+
+ORIG_ROOT, ORIG_PROJECTS = server.ROOT, server.PROJECTS
+FAILS: list[str] = []
+
+
+def case(name):
+    def deco(fn):
+        tmp = Path(tempfile.mkdtemp(prefix="mm-tests-"))
+        server.ROOT = tmp
+        server.PROJECTS = tmp / "projects"
+        try:
+            fn(tmp)
+            print(f"ok    {name}")
+        except AssertionError as e:
+            FAILS.append(name)
+            print(f"FAIL  {name}: {e}")
+        finally:
+            server.ROOT, server.PROJECTS = ORIG_ROOT, ORIG_PROJECTS
+            shutil.rmtree(tmp, ignore_errors=True)
+        return fn
+    return deco
+
+
+def mkproject(tmp: Path, name: str) -> Path:
+    p = tmp / "projects" / name
+    (p / "output").mkdir(parents=True)
+    return p
+
+
+def item_ids(project: Path) -> list[str]:
+    return sorted(d.name for d in (project / "output").iterdir() if d.is_dir())
+
+
+# ---- _project resolution ----
+
+@case("named existing project resolves")
+def _(tmp):
+    mkproject(tmp, "acme")
+    assert server._project("acme") == tmp / "projects" / "acme"
+
+@case("named missing project refuses")
+def _(tmp):
+    mkproject(tmp, "acme")
+    try:
+        server._project("ghost")
+        assert False, "no error raised"
+    except ValueError as e:
+        assert "no project folder" in str(e), str(e)
+
+@case("empty name with exactly one project resolves to it")
+def _(tmp):
+    mkproject(tmp, "acme")
+    assert server._project("") == tmp / "projects" / "acme"
+
+@case("empty name with several projects refuses and lists them")
+def _(tmp):
+    mkproject(tmp, "acme")
+    mkproject(tmp, "zenith")
+    try:
+        server._project("")
+        assert False, "no error raised"
+    except ValueError as e:
+        assert "acme" in str(e) and "zenith" in str(e), str(e)
+
+@case("empty name with no projects refuses")
+def _(tmp):
+    try:
+        server._project("")
+        assert False, "no error raised"
+    except ValueError as e:
+        assert "none exist" in str(e), str(e)
+
+@case("a tool call without a project surfaces the listing as error text")
+def _(tmp):
+    mkproject(tmp, "acme")
+    mkproject(tmp, "zenith")
+    out = server.create_item("stray")
+    assert out.startswith("error:") and "acme" in out and "zenith" in out, out
+
+
+# ---- create_item basics the move test relies on ----
+
+@case("create_item numbers items per project and links work/public/video")
+def _(tmp):
+    mkproject(tmp, "acme")
+    a = server.create_item("first", project="acme")
+    b = server.create_item("second", project="acme")
+    assert a.endswith("0001-first") and b.endswith("0002-second"), (a, b)
+    assert (server.PROJECTS / "acme" / "output" / "0001-first" / "work" / "public" / "video").is_symlink()
+
+
+# ---- move_item ----
+
+@case("move_item renumbers, rewrites every plan id and rebuilds both ledgers")
+def _(tmp):
+    mkproject(tmp, "acme")
+    mkproject(tmp, "zenith")
+    server.create_item("keeper", project="zenith")
+    server.create_item("stray", project="acme")
+    stray = server.PROJECTS / "acme" / "output" / "0001-stray"
+    (stray / "plan.v2.md").write_text((stray / "plan.md").read_text(), encoding="utf-8")
+    out = server.move_item("0001-stray", to_project="zenith", project="acme")
+    assert "->" in out and "0002-stray" in out, out
+    moved = server.PROJECTS / "zenith" / "output" / "0002-stray"
+    assert moved.is_dir() and item_ids(server.PROJECTS / "acme") == [], out
+    for pf in ("plan.md", "plan.v2.md"):
+        text = (moved / pf).read_text(encoding="utf-8")
+        assert re.search(r"(?m)^id: 0002$", text), f"{pf} id not rewritten"
+    for proj, want in (("acme", 0), ("zenith", 2)):
+        db = sqlite3.connect(server.PROJECTS / proj / "ledger.sqlite")
+        n = db.execute("SELECT COUNT(*) FROM items").fetchone()[0]
+        db.close()
+        assert n == want, f"{proj} ledger has {n} items, wanted {want}"
+
+@case("move_item refuses an item that already has gate lines")
+def _(tmp):
+    mkproject(tmp, "acme")
+    mkproject(tmp, "zenith")
+    server.create_item("gated", project="acme")
+    server.record_gate("0001-gated", "gate1", "approved", project="acme")
+    out = server.move_item("0001-gated", to_project="zenith", project="acme")
+    assert out.startswith("error:") and "gate" in out, out
+    assert (server.PROJECTS / "acme" / "output" / "0001-gated").is_dir(), "item was moved despite gates"
+
+@case("move_item refuses a move into the same project")
+def _(tmp):
+    mkproject(tmp, "acme")
+    server.create_item("same", project="acme")
+    out = server.move_item("0001-same", to_project="acme", project="acme")
+    assert out.startswith("error:") and "already" in out, out
+
+@case("move_item refuses a missing target project")
+def _(tmp):
+    mkproject(tmp, "acme")
+    server.create_item("x", project="acme")
+    out = server.move_item("0001-x", to_project="ghost", project="acme")
+    assert out.startswith("error:") and "ghost" in out, out
+
+@case("move_item refuses a missing item")
+def _(tmp):
+    mkproject(tmp, "acme")
+    mkproject(tmp, "zenith")
+    out = server.move_item("0009-nothing", to_project="zenith", project="acme")
+    assert out.startswith("error:"), out
+
+
+if FAILS:
+    print(f"\n{len(FAILS)} failing: {', '.join(FAILS)}")
+    sys.exit(1)
+print("\nall tests pass")

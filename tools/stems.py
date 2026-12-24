@@ -104,7 +104,7 @@ def _stem(item: Path, audio_dir: Path, outdir: Path, stem: str, entries: list[di
     return out
 
 
-def stems(item: Path, cfg: dict, module: str = "work/scene/cues.ts", name: str = "binance", version: int = 0, audio_dir: str = "work/audio", compare: str = "") -> dict:
+def stems(item: Path, cfg: dict, module: str = "work/scene/cues.ts", name: str = "scene", version: int = 0, audio_dir: str = "work/audio", compare: str = "") -> dict:
     """Export the plan and mix the stems. Returns the files and how long each step took."""
     t0 = time.time()
     plan = export_plan(item, module)

@@ -2,33 +2,21 @@
   "permissions": {
     "deny": [
       "Edit(**/log.md)",
-      "Write(**/log.md)",
       "Edit(**/receipts.jsonl)",
-      "Write(**/receipts.jsonl)",
-      "Edit(projects/*/results/**)",
-      "Write(projects/*/results/**)"
+      "Edit(projects/*/results/**)"
     ],
     "ask": [
       "Edit(CLAUDE.md)",
-      "Write(CLAUDE.md)",
       "Edit(WORKFLOW.md)",
-      "Write(WORKFLOW.md)",
       "Edit(ROADMAP.md)",
-      "Write(ROADMAP.md)",
       "Edit(skills/**)",
-      "Write(skills/**)",
       "Edit(tools/**)",
-      "Write(tools/**)",
       "Edit(projects/*/CLAUDE.md)",
-      "Write(projects/*/CLAUDE.md)",
       "Edit(projects/*/brand/**)",
-      "Write(projects/*/brand/**)",
-      "Edit(projects/*/inbox/**)",
-      "Write(projects/*/inbox/**)"
+      "Edit(projects/*/inbox/**)"
     ],
     "allow": [
-      "Edit(projects/*/output/**)",
-      "Write(projects/*/output/**)"
+      "Edit(projects/*/output/**)"
     ]
   }
 }

@@ -34,8 +34,8 @@ tools/config.py       loads tools/models.json and the brand override
 tools/envkeys.py      resolves a secret per call: the shell, then the project's .env, then the root .env; project keys never cross projects
 tools/research.py     source_check (free)
 tools/models.json     core config: providers, model ids, prices, limits, verified dates
-tools/remotion/       vendor library (remotion-ui): primitives, lib, hooks. Do not edit.
-tools/remotion/mm/    our shared library: primitives (one folder per register), lib, assets, README.md as the list of what is there
+tools/remotion/       render-ranges.mjs (the per-beat render script) and mm/, nothing else
+tools/remotion/mm/    our shared library: primitives (one folder per register), lib, assets, README.md as the list of what is there; imported as "@/mm/..."
 projects/<name>/      one folder per brand; the whole projects/ folder stays out of git
   CLAUDE.md           loads the brand files below
   brand/              BRAND.md, claims.md, tokens.json, taste.md, models.json (voices, defaults, licence policy, paths)

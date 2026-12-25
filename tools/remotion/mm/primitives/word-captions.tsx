@@ -2,7 +2,7 @@
 // spoken words in the accent colour, upcoming words dimmed. Every visual value is a prop; no defaults beyond layout.
 import React from "react";
 import { useCurrentFrame, useVideoConfig } from "remotion";
-import type { Track, Word } from "@/remotion/lib/voice-timeline";
+import type { Track, Word } from "@/mm/lib/voice-timeline";
 
 type Chunk = { words: Word[]; start: number; end: number };
 

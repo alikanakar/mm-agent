@@ -22,7 +22,7 @@ One item at a time. Stages in order. The two gates are stops: you wait for the h
    - **Open questions.**
    For a new series, write the bible first (template in `craft-story`); every episode plan reads it.
 
-3. **Gate 1.** Show the plan, ask for approval, wait. Record with `record_gate`. If rejected with changes, edit `plan.md` and ask again. After approval the plan is frozen.
+3. **Gate 1.** Commit the repo first: the gate's diff is the cheapest audit of the zones. Then show the plan, ask for approval, wait. Record with `record_gate`. If rejected with changes, edit `plan.md` and ask again. After approval the plan is frozen.
 
 4. **Produce.** In this order: the clock, the windows, the fit, then the build.
    - **The clock first.** What the header's `clock` names is made before anything else and does not move afterwards. Voice: speech one call per paragraph, with the previous and next text for continuity, then every file levelled to one loudness. A track: fetched or generated at its length. A length: written down.
@@ -37,7 +37,7 @@ One item at a time. Stages in order. The two gates are stops: you wait for the h
 
 5. **Check.** Run `check` and `motion` on the render and `audio_profile` on the stems the render built. They report numbers; three physical flags, everything else a note read against the plan (the `check` skill). Write `checks/report.md`, one section per version: the file's numbers (length, size, dimensions), dark or frozen frames, loudness and silence, unmatched cue words, the sources' fetch status, every acceptance criterion as pass, fail or deliberate, and a **Mix** section: the loudness chart, the deliberate list, and three short lines on what the voice, the music and the effects do and where they clash. Fix what is a real fail, then re-check.
 
-6. **Gate 2.** Show the render and the report, ask for approval, wait. Record with `record_gate`. If rejected, fix, re-check, ask again. Every iteration the human sees is a new version: `renders/<name>.vN.<ext>`, `plan.vN.md` when the plan moves (with its own `budget_usd` when the budget moves), the report appended per version. The human can ask for the stems at any time. Write `work/notes.md`: what was learned, and anything you propose for the shared library (it moves only when the human says so). On approval, copy the approved `vN` to `renders/<name>.<ext>`; that unsuffixed file is the only one Publish hands over.
+6. **Gate 2.** Commit the repo first, as at Gate 1. Then show the render and the report, ask for approval, wait. Record with `record_gate`. If rejected, fix, re-check, ask again. Every iteration the human sees is a new version: `renders/<name>.vN.<ext>`, `plan.vN.md` when the plan moves (with its own `budget_usd` when the budget moves), the report appended per version. The human can ask for the stems at any time. Write `work/notes.md`: what was learned, and anything you propose for the shared library (it moves only when the human says so). On approval, copy the approved `vN` to `renders/<name>.<ext>`; that unsuffixed file is the only one Publish hands over.
 
 7. **Publish.** The human posts by hand. Tell them exactly which file to post. When they report the post URL, record it with `record_gate` using gate `posted`.
 

@@ -74,6 +74,7 @@ When a call names no project, the engine uses the only folder under `projects/`;
 - Free: the item folder you are working in, under `output/`.
 - Never rewrite `log.md`; only `record_gate` appends to it. Never edit `plan.md` after Gate 1; write `plan.v2.md`, `plan.v3.md`. Never overwrite a render the human has seen; the next one is the next `vN`. The render tool refuses to overwrite.
 - Nothing moves into `tools/remotion/mm/` on its own. You may propose it in the item notes at Gate 2; it moves when the human says so.
+- Enforced, not just stated: `.claude/settings.json` maps these zones to permission rules — `log.md`, `receipts.jsonl` and `results/` are denied outright; the read-only and ask-first paths prompt for a yes; the item folders under `output/` are free. Commit before every gate; the diff is the audit.
 
 ## Money
 - Paid calls only inside an item whose plan sets `budget_usd`. Receipts land in `work/receipts.jsonl`; never edit them.

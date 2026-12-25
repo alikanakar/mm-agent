@@ -451,33 +451,15 @@ def stitch(item: str, composition: str, name: str = "", version: int = 0, props:
 
 
 @mcp.tool()
-def prune_stems(item: str, name: str = "", keep: int = 2, project: str = "") -> str:
-    """Delete old stem folders under work/stems/ — they are cache, rebuilt from the plan by the stems tool for free. Keeps the newest `keep` versions per composition name (default 2); name narrows to one composition, empty prunes all. Touches nothing else: segments, renders and audio stay. Returns what was deleted, what was kept and the bytes freed, or a line starting with 'error:'."""
+def prune_caches(item: str, name: str = "", keep: int = 1, project: str = "") -> str:
+    """Delete old cache folders under work/stems, work/segments and work/bundle — all rebuildable: stems from the plan in seconds, segments and bundles by the next render (reuse_from only ever reads the newest). Keeps the newest `keep` versions per kind and composition name (default 1); name narrows to one composition, empty prunes all. After every successful render the render tool itself prunes that composition to the newest two. Renders, stock and audio are never touched. Returns what was deleted, what was kept and the bytes freed, or a line starting with 'error:'."""
     try:
         folder = _item_folder(item, project)
     except ValueError as e:
         return f"error: {e}"
     if keep < 1:
         return "error: keep must be at least 1"
-    base = folder / "work" / "stems"
-    if not base.is_dir():
-        return json.dumps({"deleted": [], "kept": [], "freed_bytes": 0})
-    groups: dict[str, list[tuple[int, Path]]] = {}
-    for d in base.iterdir():
-        m = re.match(r"^(.+)\.v(\d+)$", d.name)
-        if d.is_dir() and m and (not name or m.group(1) == name):
-            groups.setdefault(m.group(1), []).append((int(m.group(2)), d))
-    freed = 0
-    deleted: list[str] = []
-    kept: list[str] = []
-    for _, versions_ in sorted(groups.items()):
-        ordered = sorted(versions_)
-        for _, d in ordered[:-keep]:
-            freed += sum(f.stat().st_size for f in d.rglob("*") if f.is_file())
-            shutil.rmtree(d)
-            deleted.append(d.name)
-        kept += [d.name for _, d in ordered[-keep:]]
-    return json.dumps({"deleted": deleted, "kept": kept, "freed_bytes": freed})
+    return json.dumps(render_mod.prune_caches(folder, name=name, keep=keep))
 
 
 @mcp.tool()

@@ -174,6 +174,36 @@ def _seg_name(a: int, b: int) -> str:
     return f"{a:06d}-{b:06d}.mp4"
 
 
+CACHE_KINDS = ("stems", "segments", "bundle")
+
+
+def prune_caches(item: Path, name: str = "", keep: int = 1) -> dict:
+    """Delete old cache folders under work/{stems,segments,bundle} — all rebuildable: stems from the plan in
+    seconds, segments and bundles by the next render (reuse_from only ever reads the newest). Keeps the newest
+    `keep` versions per kind and composition name; name narrows to one composition. Renders, stock and audio
+    are never touched."""
+    deleted: list[str] = []
+    kept: list[str] = []
+    freed = 0
+    for kind in CACHE_KINDS:
+        base = item / "work" / kind
+        if not base.is_dir():
+            continue
+        groups: dict[str, list[tuple[int, Path]]] = {}
+        for d in base.iterdir():
+            m = re.match(r"^(.+)\.v(\d+)$", d.name)
+            if d.is_dir() and m and (not name or m.group(1) == name):
+                groups.setdefault(m.group(1), []).append((int(m.group(2)), d))
+        for _, versions_ in sorted(groups.items()):
+            ordered = sorted(versions_)
+            for _, d in ordered[:-keep]:
+                freed += sum(f.stat().st_size for f in d.rglob("*") if f.is_file())
+                shutil.rmtree(d)
+                deleted.append(f"{kind}/{d.name}")
+            kept += [f"{kind}/{d.name}" for _, d in ordered[-keep:]]
+    return {"deleted": deleted, "kept": kept, "freed_bytes": freed}
+
+
 def render(item: Path, cfg: dict, composition: str, name: str = "", version: int = 0, beats: str = "", reuse_from: int = 0, parallel: int = 0, props: dict | None = None, gl: str = "", entry: str = "") -> dict:
     t_start = time.time()
     entry_path = _entry(item, entry)
@@ -323,8 +353,9 @@ def render(item: Path, cfg: dict, composition: str, name: str = "", version: int
                 "hashes": hashes, "sound": {k: sound[k] for k in ("stems", "mix", "times") if k in sound}, "timings": timings, "warnings": warnings, "cue_misses": sorted(misses), "render": str(out.relative_to(item))}
     (segdir / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
     shutil.rmtree(bundle, ignore_errors=True)
+    pruned = prune_caches(item, name=name, keep=2)  # a render that succeeded leaves at most {vN, vN-1} of every cache
     return {"render": str(out.relative_to(item)), "version": v, **res, "beats": len(wins), "rendered": len(to_render), "reused": len(wins) - len(to_render), "processes": len(groups), "machine": mach,
-            "timings": timings, "sound": "from the plan" if mix else "through Remotion", "cue_misses": sorted(misses), "warnings": warnings, "manifest": str((segdir / "manifest.json").relative_to(item))}
+            "timings": timings, "sound": "from the plan" if mix else "through Remotion", "cue_misses": sorted(misses), "pruned": pruned, "warnings": warnings, "manifest": str((segdir / "manifest.json").relative_to(item))}
 
 
 def _assemble(item: Path, cfg: dict, bundle: Path | None, composition: str, name: str, v: int, wins, total: int, fps: int, mix: Path | None, props, logs: Path, ts: str, warnings: list[str]) -> dict:
@@ -376,4 +407,5 @@ def stitch(item: Path, cfg: dict, composition: str, name: str = "", version: int
     logs = item / "work" / "render-logs"
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     res = _assemble(item, cfg, None, composition, name, v, wins, total, 0, mix, props, logs, ts, warnings)
-    return {"render": str((item / "renders" / f"{name}.v{v}.mp4").relative_to(item)), "version": v, **res, "warnings": warnings}
+    pruned = prune_caches(item, name=name, keep=2)
+    return {"render": str((item / "renders" / f"{name}.v{v}.mp4").relative_to(item)), "version": v, **res, "pruned": pruned, "warnings": warnings}

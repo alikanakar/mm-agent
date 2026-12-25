@@ -241,21 +241,34 @@ def _(tmp):
         assert "free disk" in str(e)
     stems_lib._disk_guard(tmp, 1000, 5)  # sane: no error
 
-@case("prune_stems keeps the newest versions per name and frees the rest")
+@case("prune_caches covers stems, segments and bundle, keeps the newest per name")
 def _(tmp):
     mkproject(tmp, "acme")
     server.create_item("film", project="acme")
-    stems_dir = server.PROJECTS / "acme" / "output" / "0001-film" / "work" / "stems"
-    for base, n in (("scene", 4), ("teaser", 1)):
+    work = server.PROJECTS / "acme" / "output" / "0001-film" / "work"
+    for kind, base, n in (("stems", "scene", 4), ("stems", "teaser", 1), ("segments", "scene", 3), ("bundle", "scene", 2)):
         for v in range(1, n + 1):
-            d = stems_dir / f"{base}.v{v}"; d.mkdir(parents=True)
-            (d / "mix.wav").write_bytes(b"\0" * 1000)
-    out = json.loads(server.prune_stems("0001-film", project="acme"))
-    assert out["deleted"] == ["scene.v1", "scene.v2"], out
-    assert set(out["kept"]) == {"scene.v3", "scene.v4", "teaser.v1"}, out
-    assert out["freed_bytes"] == 2000, out
-    out2 = json.loads(server.prune_stems("0001-film", project="acme"))
+            d = work / kind / f"{base}.v{v}"; d.mkdir(parents=True, exist_ok=True)
+            (d / "f.bin").write_bytes(b"\0" * 1000)
+    out = json.loads(server.prune_caches("0001-film", project="acme"))  # default keep=1
+    assert out["deleted"] == ["stems/scene.v1", "stems/scene.v2", "stems/scene.v3", "segments/scene.v1", "segments/scene.v2", "bundle/scene.v1"], out
+    assert set(out["kept"]) == {"stems/scene.v4", "stems/teaser.v1", "segments/scene.v3", "bundle/scene.v2"}, out
+    assert out["freed_bytes"] == 6000, out
+    out2 = json.loads(server.prune_caches("0001-film", project="acme"))
     assert out2["deleted"] == [] and out2["freed_bytes"] == 0, out2
+
+@case("prune_caches keep=2 and name narrowing behave as the render auto-prune does")
+def _(tmp):
+    mkproject(tmp, "acme")
+    server.create_item("film", project="acme")
+    work = server.PROJECTS / "acme" / "output" / "0001-film" / "work"
+    for base, n in (("scene", 4), ("teaser", 3)):
+        for v in range(1, n + 1):
+            d = work / "stems" / f"{base}.v{v}"; d.mkdir(parents=True)
+            (d / "f.bin").write_bytes(b"\0" * 10)
+    out = json.loads(server.prune_caches("0001-film", name="scene", keep=2, project="acme"))
+    assert out["deleted"] == ["stems/scene.v1", "stems/scene.v2"], out
+    assert (work / "stems" / "teaser.v1").is_dir(), "name narrowing leaked into another composition"
 
 
 if FAILS:

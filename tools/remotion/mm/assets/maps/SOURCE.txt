@@ -1,1 +1,0 @@
-Natural Earth 110m admin 0 countries, public domain (naturalearthdata.com), fetched 2026-10-31 from github.com/nvkelso/natural-earth-vector.

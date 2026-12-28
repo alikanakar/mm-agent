@@ -1,0 +1,4 @@
+mcp>=2.3
+numpy>=2.0
+pillow>=10
+rembg>=2.0

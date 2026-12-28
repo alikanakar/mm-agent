@@ -9,7 +9,7 @@ them), `create_project` scaffolding and `move_item`, secrets in three layers per
 `.env` → root `.env`), size- and disk-guarded stems, cache pruning with auto-prune after every render,
 the shared library seed in `tools/remotion/mm/`, and `tools/tests.py` over all of it.
 
-The design source is `docs/architecture.html` ("Social Agent Architecture"). Read it before extending
+The design source is `docs/architecture.html` ("mm-agent Architecture"). Read it before extending
 the system; this file says only what is in and what waits. The human's claude.ai artifact of the same
 document is the working copy — edits land there first and are synced into `docs/`.
 

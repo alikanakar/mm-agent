@@ -31,22 +31,32 @@ by the human). Read it before extending the system; this file says only what is 
    change?" — mechanics pass, look-bearing UI never does; trials showed prefab UI makes composition
    worse, bespoke scene code against the real product does better); and agents absorb inspiration
    through skills (a pattern's name, when it works, which item shows it), not by browsing code folders.
-4. **`ideas/`** — the idea bank (one folder per idea, status, refs). Nothing produces or consumes ideas
+4. **`ops.md` — the operational memory pair (name not final).** Two small auto-loaded files, one per
+   layer like the config and the secrets: a root `ops.md` (engine- and human-general practices: machine
+   quirks such as the system-Chrome render workaround, the human's working style; imported by the root
+   CLAUDE.md, git-audited) and a project `ops.md` (the brand's logistics: deploy recipe, naming habits;
+   imported by the project CLAUDE.md). Format: capped, one line per rule with a pointer to the item
+   notes that hold the story. Written as proposals at an item's close — the ask-zone permission prompt
+   is the governance; the agent never rewrites its own instructions silently. Routing rule: tool
+   contract → docstring; machine-readable quirk → config flag; reusable method → skill; general
+   practice → root ops; brand practice → project ops; one job's story → item notes. Learn absorbs this
+   mechanism in 0.2 as its operational half.
+5. **`ideas/`** — the idea bank (one folder per idea, status, refs). Nothing produces or consumes ideas
    until planning exists.
-5. **`planning/`** — weekly slot files, campaigns, series definitions. Serves a posting cadence; nothing
+6. **`planning/`** — weekly slot files, campaigns, series definitions. Serves a posting cadence; nothing
    posts on a cadence yet.
-6. **Measure** — post URLs and analytics into `results/` and the ledger. Waits on actual publishing.
-7. **Learn** — corrections consolidated into `brand/taste.md` with counts and caps, cost per post into
+7. **Measure** — post URLs and analytics into `results/` and the ledger. Waits on actual publishing.
+8. **Learn** — corrections consolidated into `brand/taste.md` with counts and caps, cost per post into
    the ledger. Waits on Measure existing to learn from.
-8. **Deliver v2/v3 — API posting** — private upload then publish, then full automation. Waits on
+9. **Deliver v2/v3 — API posting** — private upload then publish, then full automation. Waits on
    platform app reviews; marked "later" in the design itself.
-9. **deepagents portability** — the second harness. One working harness is enough until the workflow
+10. **deepagents portability** — the second harness. One working harness is enough until the workflow
    stops changing.
-10. **Playwright product footage** — scripted product-screen capture as a Source tool. Waits for the
+11. **Playwright product footage** — scripted product-screen capture as a Source tool. Waits for the
    first item that needs footage a phone cannot provide.
-11. **Ledger at design scope** — ideas, calendar slots, posts, metrics columns. Waits on 2–5 giving it
+12. **Ledger at design scope** — ideas, calendar slots, posts, metrics columns. Waits on 2–5 giving it
    something to index.
-12. **Pre-edit hook enforcement** — frozen-file protection by reading the ledger. The permission
+13. **Pre-edit hook enforcement** — frozen-file protection by reading the ledger. The permission
     allow/ask/deny lists are the 0.1-level enforcement.
 
 ## Decisions on record

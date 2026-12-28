@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Social Agent Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Three diagrams, each followed by its notes: agentic harness with the full folder tree, multimedia engine with the project magazine, workflow strip.
+   Rule of the page: shapes carry names only; sentences live in the bullet lists under each diagram. */
+:root{
+  --bg:#f6f5f1; --panel:#ffffff; --fg:#1d2126; --muted:#5d6670; --line:#d9d6cd;
+  --core:#0f7b6c; --core-soft:#e3f3ef;
+  --proj:#b4651a; --proj-soft:#fbeedd;
+  --ext:#5b4bb5;  --ext-soft:#ebe7fa;
+  --gate:#c7362f; --gate-soft:#fbe4e2;
+  --display:'Sora',system-ui,sans-serif; --body:'IBM Plex Sans',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#15181c; --panel:#1e2228; --fg:#eceae4; --muted:#9aa3ad; --line:#333941;
+  --core:#4fc8b3; --core-soft:#17312c;
+  --proj:#e8a258; --proj-soft:#352717;
+  --ext:#a697f0;  --ext-soft:#27223f;
+  --gate:#f07068; --gate-soft:#3c2220;
+  color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#15181c; --panel:#1e2228; --fg:#eceae4; --muted:#9aa3ad; --line:#333941;
+  --core:#4fc8b3; --core-soft:#17312c;
+  --proj:#e8a258; --proj-soft:#352717;
+  --ext:#a697f0;  --ext-soft:#27223f;
+  --gate:#f07068; --gate-soft:#3c2220;
+  color-scheme:dark }
+
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:14px;line-height:1.45;margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 40px}
+.wrap{max-width:1440px;margin:0 auto;display:grid;gap:24px}
+h1{font-family:var(--display);font-weight:700;font-size:22px;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.sub{color:var(--muted);margin:4px 0 0;font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+
+.band{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:16px}
+.band-title{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+.notes{margin:14px 0 0;padding:14px 0 0 18px;border-top:1px solid var(--line);color:var(--fg);font-size:13.5px;display:grid;gap:6px}
+.notes li::marker{color:var(--muted)}
+.notes code{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.notes.two{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+@media (max-width:900px){.notes.two{grid-template-columns:1fr}}
+
+/* harness: diagram left, full folder tree right */
+.hgrid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;align-items:start}
+.hleft{display:grid;gap:0;min-width:0}
+@media (max-width:1100px){.hgrid{grid-template-columns:1fr}}
+.treebox{border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-family:var(--mono);font-size:12px;line-height:1.7;overflow-x:auto}
+.treebox .th{font-family:var(--display);font-weight:600;font-size:16px;margin:0 0 6px}
+.tl{display:flex;justify-content:space-between;gap:10px;white-space:pre}
+.tl .n{color:var(--fg)} .tl .n.dim{color:var(--muted)}
+.tl .a{color:var(--muted);font-size:10.5px;text-align:right;white-space:nowrap}
+.tl .d{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:1px}
+
+/* diagrams */
+.archwrap{overflow-x:auto}
+svg.arch{display:block;width:100%;height:auto;min-width:720px;stroke:none;fill:none;stroke-width:1.5}
+.arch .bx{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+.arch .bx-core{fill:var(--core-soft);stroke:var(--core)}
+.arch .bx-proj{fill:var(--proj-soft);stroke:var(--proj)}
+.arch .bx-ext{fill:var(--ext-soft);stroke:var(--ext)}
+.arch .bx-gate{fill:var(--gate-soft);stroke:var(--gate)}
+.arch .bx-agent{fill:var(--panel);stroke:var(--fg);stroke-width:2}
+.arch .bx-dash{fill:none;stroke:var(--line);stroke-dasharray:5 4}
+.arch .bx-engine{fill:var(--panel);stroke:var(--core);stroke-width:2}
+.arch .t{font-family:var(--display);font-weight:600;font-size:17px;fill:var(--fg)}
+.arch .t-core{fill:var(--core)} .arch .t-proj{fill:var(--proj)} .arch .t-ext{fill:var(--ext)} .arch .t-gate{fill:var(--gate)}
+.arch .m{font-family:var(--mono);font-size:12px;fill:var(--muted)}
+.arch .m-sm{font-family:var(--mono);font-size:11px;fill:var(--muted)}
+.arch .ln{stroke:var(--muted);stroke-width:1.8;fill:none}
+.arch .ln-thick{stroke:var(--proj);stroke-width:3;fill:none}
+.arch .ln-dot{stroke:var(--muted);stroke-width:1.8;fill:none;stroke-dasharray:3 4}
+.arch .ico{stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.arch marker path{fill:var(--muted)}
+.arch marker.mk-proj path{fill:var(--proj)}
+.arch .chip{stroke-width:1.5}
+.arch .chip-core{fill:var(--core-soft);stroke:var(--core)}
+.arch .chip-ext{fill:var(--ext-soft);stroke:var(--ext)}
+.arch .chip-proj{fill:var(--proj-soft);stroke:var(--proj)}
+.arch .chip-draft{fill:var(--panel);stroke:var(--core);stroke-dasharray:4 3}
+.arch .chip-plain{fill:var(--panel);stroke:var(--line)}
+.arch .chip-t{font-family:var(--mono);font-size:12px;fill:var(--fg);font-weight:500}
+.arch .chip-t-ext{fill:var(--ext)} .arch .chip-t-core{fill:var(--core)} .arch .chip-t-proj{fill:var(--proj)}
+
+/* workflow strip */
+.flow-scroll{overflow-x:auto;padding-bottom:4px}
+.flow{display:flex;align-items:stretch;min-width:960px}
+.stage{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:12px 6px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.stage .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--core-soft);color:var(--core)}
+.stage b{font-family:var(--display);font-weight:600;font-size:13px}
+.conn{flex:0 0 14px;align-self:center;height:2px;background:var(--line)}
+.stage.gate{border-color:var(--gate)}
+.stage.gate .ic{background:var(--gate-soft);color:var(--gate);border-radius:50%}
+.stage.gate b{color:var(--gate)}
+.stage.human .ic{background:var(--proj-soft);color:var(--proj)}
+.stage svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.group{flex:3.3;position:relative;display:flex;align-items:stretch;border:1.5px dashed var(--proj);border-radius:14px;padding:26px 8px 8px;background:var(--proj-soft)}
+.group .glabel{position:absolute;top:7px;left:12px;font-family:var(--mono);font-size:10px;color:var(--proj);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.group .stage{border-color:var(--proj)}
+.group .stage .ic{background:var(--proj-soft);color:var(--proj)}
+.foot{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center;letter-spacing:.03em}
+
+/* hierarchy and zones: two tables side by side */
+.hz{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+@media (max-width:1000px){.hz{grid-template-columns:1fr}}
+.tblbox{border:1px solid var(--line);border-radius:14px;padding:12px 14px;overflow-x:auto}
+.tblbox .th{font-family:var(--display);font-weight:600;font-size:15px;margin:0 0 8px}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px;line-height:1.35}
+.tbl th{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;font-weight:500;padding:4px 8px 6px;border-bottom:1px solid var(--line)}
+.tbl td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl tr:last-child td{border-bottom:none}
+.tbl td:first-child{font-family:var(--display);font-weight:600;white-space:nowrap}
+.tbl code{font-family:var(--mono);font-size:11.5px;color:var(--muted);white-space:nowrap}
+.tbl .d{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Social Agent Architecture</h1>
+    <p class="sub">Human-in-the-loop content operation. Official APIs only. Same files run under Claude Code or a programmatic agent.</p>
+  </header>
+
+  <div class="legend">
+    <span><i class="dot" style="background:var(--core)"></i>Reusable core</span>
+    <span><i class="dot" style="background:var(--proj)"></i>Project specific</span>
+    <span><i class="dot" style="background:var(--ext)"></i>External service</span>
+    <span><i class="dot" style="background:var(--gate)"></i>Human gate</span>
+  </div>
+
+  <!-- 1 · AGENTIC HARNESS + FULL TREE -->
+  <section class="band">
+    <p class="band-title">1 · Agentic harness · what loads what, and the full folder tree it lives in</p>
+    <div class="hgrid">
+    <div class="hleft">
+    <div class="archwrap">
+    <svg class="arch" viewBox="0 0 1050 664" role="img" aria-label="Agentic harness architecture">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5 0 10z"/></marker>
+      </defs>
+
+      <!-- Row 1: human, harnesses -->
+      <rect class="bx bx-proj" x="16" y="16" width="170" height="80" rx="12"/>
+      <g class="ico" style="color:var(--proj)" transform="translate(34,45)"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/></g>
+      <text class="t t-proj" x="72" y="62">Human</text>
+
+      <rect class="bx" x="320" y="16" width="340" height="80" rx="12"/>
+      <g class="ico" style="color:var(--fg)" transform="translate(338,45)"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></g>
+      <text class="t" x="376" y="62">Claude Code</text>
+
+      <rect class="bx" x="690" y="16" width="340" height="80" rx="12"/>
+      <g class="ico" style="color:var(--fg)" transform="translate(708,45)"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 11l10-4M7 13l10 4"/></g>
+      <text class="t" x="746" y="62">deepagents</text>
+      <text class="m-sm" x="675" y="11" text-anchor="middle">harness</text>
+      <path class="ln" d="M186 56H318" marker-end="url(#ah)"/>
+
+      <!-- Row 2: gate, system prompt -->
+      <rect class="bx bx-gate" x="16" y="136" width="170" height="60" rx="12"/>
+      <g class="ico" style="color:var(--gate)" transform="translate(34,155)"><path d="M12 3l8 3v6c0 4-3 7-8 9-5-2-8-5-8-9V6z"/><path d="M9 12l2 2 4-4"/></g>
+      <text class="t t-gate" x="72" y="172">Gate</text>
+      <path class="ln" d="M101 98V134" marker-start="url(#ah)" marker-end="url(#ah)"/>
+
+      <rect class="bx bx-dash" x="320" y="136" width="710" height="60" rx="12"/>
+      <text class="t" x="340" y="172">system prompt</text>
+      <rect class="chip chip-plain" x="500" y="152" width="110" height="28" rx="14"/><text class="chip-t" x="555" y="170" text-anchor="middle">CLAUDE.md</text>
+      <rect class="chip chip-plain" x="620" y="152" width="130" height="28" rx="14"/><text class="chip-t" x="685" y="170" text-anchor="middle">WORKFLOW.md</text>
+      <rect class="chip chip-proj" x="760" y="152" width="210" height="28" rx="14"/><text class="chip-t chip-t-proj" x="865" y="170" text-anchor="middle">projects/&lt;p&gt;/CLAUDE.md</text>
+      <path class="ln" d="M490 98V134" marker-end="url(#ah)"/>
+      <path class="ln" d="M860 98V134" marker-end="url(#ah)"/>
+
+      <!-- Row 3: brand, agent loop, skills -->
+      <text class="m-sm" x="16" y="228">projects/&lt;brand&gt;/</text>
+      <rect class="bx bx-proj" x="16" y="236" width="170" height="230" rx="12"/>
+      <g class="ico" style="color:var(--proj)" transform="translate(34,250)"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2s0-2 1.5-2h1.5a3 3 0 0 0 3-3A9 9 0 0 0 12 3z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="11" cy="7.5" r="1.2" fill="currentColor"/><circle cx="16" cy="8.5" r="1.2" fill="currentColor"/></g>
+      <text class="t t-proj" x="72" y="268">brand/</text>
+      <g id="brand-chips"></g>
+      <path class="ln-dot" d="M186 340H228" marker-end="url(#ah)"/>
+
+      <rect class="bx bx-agent" x="230" y="236" width="500" height="210" rx="14"/>
+      <text class="t" x="258" y="276" style="font-size:20px">agent loop</text>
+      <rect class="chip chip-plain" x="258" y="330" width="120" height="34" rx="17"/><text class="chip-t" x="318" y="351" text-anchor="middle">plan</text>
+      <rect class="chip chip-plain" x="420" y="330" width="120" height="34" rx="17"/><text class="chip-t" x="480" y="351" text-anchor="middle">act</text>
+      <rect class="chip chip-plain" x="582" y="330" width="120" height="34" rx="17"/><text class="chip-t" x="642" y="351" text-anchor="middle">observe</text>
+      <path class="ln" d="M378 347H418" marker-end="url(#ah)"/>
+      <path class="ln" d="M540 347H580" marker-end="url(#ah)"/>
+      <path class="ln" d="M642 366V396H318V368" marker-end="url(#ah)"/>
+      <path class="ln" d="M600 198V234" marker-end="url(#ah)"/>
+      <path class="ln" d="M280 234V166H188" marker-start="url(#ah)" marker-end="url(#ah)"/>
+
+      <rect class="bx bx-core" x="770" y="236" width="260" height="230" rx="12"/>
+      <g class="ico" style="color:var(--core)" transform="translate(788,250)"><path d="M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z"/></g>
+      <text class="t t-core" x="826" y="268">skills/</text>
+      <g id="skill-chips"></g>
+      <path class="ln" d="M768 340H732" marker-end="url(#ah)"/>
+
+      <!-- Row 4: ideas, tools bar -->
+      <rect class="bx bx-proj" x="16" y="486" width="170" height="60" rx="12"/>
+      <g class="ico" style="color:var(--proj)" transform="translate(34,505)"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.6 1 1.3 1 2.5h6c0-1.2.3-1.9 1-2.5A6 6 0 0 0 12 3z"/></g>
+      <text class="t t-proj" x="72" y="522">ideas/</text>
+      <path class="ln-dot" d="M186 516H228" marker-start="url(#ah)" marker-end="url(#ah)"/>
+      <rect class="bx bx-core" x="230" y="486" width="800" height="60" rx="12"/>
+      <g class="ico" style="color:var(--core)" transform="translate(248,505)"><path d="M14.5 5.5a4 4 0 0 0 5 5L13 17a2.5 2.5 0 0 1-3.5-3.5z"/><path d="M4 20l4-4"/></g>
+      <text class="t t-core" x="286" y="522">tools/</text>
+      <rect class="chip chip-plain" x="380" y="502" width="70" height="28" rx="14"/><text class="chip-t chip-t-core" x="415" y="520" text-anchor="middle">cli</text>
+      <rect class="chip chip-plain" x="460" y="502" width="70" height="28" rx="14"/><text class="chip-t chip-t-core" x="495" y="520" text-anchor="middle">mcp</text>
+      <rect class="chip chip-plain" x="540" y="502" width="90" height="28" rx="14"/><text class="chip-t chip-t-core" x="585" y="520" text-anchor="middle">python</text>
+      <rect class="chip bx-dash" x="850" y="502" width="160" height="28" rx="14"/><text class="chip-t" x="930" y="520" text-anchor="middle" style="fill:var(--muted)">3rd-party MCP</text>
+      <path class="ln" d="M480 448V484" marker-start="url(#ah)" marker-end="url(#ah)"/>
+
+      <!-- Row 5: inbox, stores and external -->
+      <rect class="bx bx-proj" x="16" y="586" width="170" height="60" rx="12"/>
+      <g class="ico" style="color:var(--proj)" transform="translate(34,605)"><path d="M3 13l2-8h14l2 8v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 13h5l1.5 3h5L16 13h5"/></g>
+      <text class="t t-proj" x="72" y="622">inbox/</text>
+      <path class="ln-dot" d="M101 584V548" marker-end="url(#ah)"/>
+
+      <rect class="bx bx-proj" x="230" y="586" width="170" height="60" rx="12"/>
+      <g class="ico" style="color:var(--proj)" transform="translate(248,605)"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></g>
+      <text class="t t-proj" x="286" y="622">planning/</text>
+      <rect class="bx bx-proj" x="420" y="586" width="170" height="60" rx="12"/>
+      <g class="ico" style="color:var(--proj)" transform="translate(438,605)"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></g>
+      <text class="t t-proj" x="476" y="622">output/</text>
+      <rect class="bx bx-proj" x="610" y="586" width="200" height="60" rx="12"/>
+      <g class="ico" style="color:var(--proj)" transform="translate(628,605)"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></g>
+      <text class="t t-proj" x="666" y="622">ledger.sqlite</text>
+      <rect class="bx bx-ext" x="830" y="586" width="200" height="60" rx="12"/>
+      <g class="ico" style="color:var(--ext)" transform="translate(848,605)"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></g>
+      <text class="t t-ext" x="886" y="622">external</text>
+      <path class="ln" d="M315 548V584" marker-start="url(#ah)" marker-end="url(#ah)"/>
+      <path class="ln" d="M505 548V584" marker-end="url(#ah)"/>
+      <path class="ln" d="M710 548V584" marker-end="url(#ah)"/>
+      <path class="ln" d="M930 548V584" marker-end="url(#ah)"/>
+    </svg>
+    </div>
+    <ul class="notes two">
+      <li><b>Human.</b> Owns taste and decisions. Approves the week and the item plans at Gate 1, approves renders at Gate 2, presses post in the apps, drops what comes back into the inbox.</li>
+      <li><b>Gate.</b> A tool-enforced stop. The loop cannot continue until the human's decision is written to the ledger, with a category and a one-line lesson when it is a correction. Gate 1 freezes the item's <code>plan.md</code>, stores its hash, and shows the taste proposals waiting for a yes or no.</li>
+      <li><b>Claude Code.</b> The working harness. Reads the skills, runs the tools as CLIs, asks the human in the terminal at each gate.</li>
+      <li><b>deepagents.</b> Portability target, not the working harness. Loads the same skills, calls the tools as Python functions, gates as interrupts. Neither harness holds logic.</li>
+      <li><b>system prompt.</b> The root <code>CLAUDE.md</code> imports <code>WORKFLOW.md</code> (stage order, gate rules) and names no brand. Each project's own <code>CLAUDE.md</code> imports its <code>brand/BRAND.md</code> and is loaded when the agent works inside that folder.</li>
+      <li><b>agent loop.</b> Plan, act, observe, one stage at a time. Loads the stage's skill, calls tools, stops at the next gate.</li>
+      <li><b>skills/.</b> One flat directory, one folder per skill with its SKILL.md. Five kinds. <code>craft-*</code>: how to make one kind of material (speech, sound, image, video, research, story, compose, edit, render, 3d). <code>register-*</code>: a look and a tone, with its visual kit and its sound style. <code>format-*</code>: an end product. <code>platform-*</code>: a channel's limits, as advice. <code>check</code>: how to read the measuring tools; three physical flags, everything else a note read against the plan. A skill holds methods, pitfalls and costs. It never holds the taste of one piece; that goes to <code>taste.md</code> or the plan. Everything in a skill is a default the idea or the human can override, and the plan may propose a register or format that does not exist yet.</li>
+      <li><b>tools/.</b> <code>server.py</code> is the only file that defines tools; modules implement them: eleven (tts, stt, music, sfx; the voice comes from the plan header when a call names none), plan (the plan header as settings: voice, clock, scene, budgets), replicate (replicate, face_crop, generate_background, upscale_image, upscale_video, remove_background_video, replicate_model_info; task tools read their model from replicate.tasks), stock (stock_search, stock_fetch), images (working_copy, trim, remove_background with local rembg), video (video_frames: first, last and timed frames), render (render, stitch: parallel at beats, sound from the plan), machine (what the machine can carry), checks (check, motion, audio_profile), stems (stems, loudness), audio (audio_measure, clean, tame, level, marks, fit, cut, tighten, extract, master, place: ffmpeg and numpy, free, every knob the agent's), variety (variety_check), research (source_check), config (the two config layers), plus create_project, create_item, move_item, record_gate, ledger_rebuild, ledger_query. <code>tools/models.json</code> is the core config: providers, model ids, prices, limits, verified dates. Every tool takes a project root; nothing else changes between brands. A call that names no project resolves to the only folder under <code>projects/</code>; with several, it refuses and lists them — the agent names one, from the brief or by asking at Clarify. <code>move_item</code> relocates a mis-filed item before Gate 1: the target’s next free id, every plan id rewritten, both ledgers rebuilt; after Gate 1 it refuses, because the gate froze plan.md by hash. <code>tools/remotion/</code> holds <code>render-ranges.mjs</code> (the per-beat render script) and <code>tools/remotion/mm/</code>, our own library: primitives per register, lib, assets, a README listing what is there; imported as <code>@/mm/...</code>.</li>
+      <li><b>projects/.</b> One folder per brand, the magazine: brand, ideas, planning, inbox, output, ledger, plus <code>characters/</code> (sheets that recur across items) and <code>series/&lt;name&gt;/BIBLE.md</code> (one bible per series, written before its pilot). <code>create_project</code> scaffolds a new brand folder; the same core serves it.</li>
+      <li><b>brand/.</b> Identity: BRAND.md, claims, tokens (colours, type, spacing, motion values), <code>models.json</code> (voices by role with a register, defaults, licence policy, the brand's people-and-marks choices, library paths; it overrides the core file), examples, the binary assets, and under <code>assets/audio/</code> the sound library with two shelves, foley and music, each file with a sidecar and an index the agent reads first. <code>taste.md</code> is the short capped file of rules learned from your corrections.</li>
+      <li><b>ideas/.</b> Optional idea bank, one folder per idea mirroring output: <code>idea.md</code> with frontmatter (id, source, format, hook, status, items made) and the elaboration, plus <code>refs/</code> for links, screenshots and reference clips. Performance stays in the ledger; the idea keeps its status only.</li>
+      <li><b>planning/.</b> One file per week with slots per platform, plus <code>campaigns/</code> and <code>series/</code> definitions. Items point at their campaign, series and parent item in plan frontmatter; the ledger mirrors slots and links.</li>
+      <li><b>inbox/.</b> Your drop zone: idea lists, recordings, post URLs, analytics screenshots. The agent's first job in a session is triage into idea folders or an item's <code>results/</code>; what cannot be placed stays with a question. What you drop, and in what shape, is your responsibility.</li>
+      <li><b>output/.</b> One folder per item, named by ledger id plus slug: <code>plan.md</code> (the contract, frozen at Gate 1; later changes as <code>plan.vN.md</code>), <code>log.md</code> (gate lines are the item's status, nothing else records one), <code>copy/</code>, <code>work/</code> (scene, public links, audio, images, stock with sidecars, segments, stems, receipts, notes), <code>checks/</code> (one report section and one loudness chart per version), <code>renders/</code> (every version shown as <code>&lt;name&gt;.vN</code>, the approved one copied unsuffixed), <code>results/</code>.</li>
+      <li><b>ledger.sqlite.</b> Project-local library file, no server process: ideas, items with campaign, series and parent links, calendar slots, posts, metrics, costs, approvals, provenance. The folders are the truth and the ledger is rebuilt from them; it exists for cross-item queries.</li>
+      <li><b>external.</b> Platform APIs, Replicate, ElevenLabs, stock. Reached only through tools. Credentials stay out of git, in three layers per call: the shell wins, then the project’s <code>.env</code> (brand-owned keys: posting tokens, separate billing), then the root <code>.env</code> (the shared provider keys); a project’s keys never reach another project’s calls. In the cloud the ledger becomes Postgres and projects/ a bucket.</li>
+    </ul>
+    </div>
+
+    <div class="treebox" id="tree"><p class="th">social-agent/</p></div>
+    </div>
+
+  </section>
+
+  <!-- 2 · MULTIMEDIA ENGINE + MAGAZINE -->
+  <section class="band">
+    <p class="band-title">2 · Multimedia engine · reusable layers above, project magazine plugged in below</p>
+    <div class="archwrap">
+    <svg class="arch" id="engine" viewBox="0 0 1400 1126" role="img" aria-label="Multimedia engine stack and swappable project magazine"></svg>
+    </div>
+    <ul class="notes">
+      <li><b>Source.</b> Brings media in: archive stills and clips from Wikimedia Commons (public domain and CC0 by default; credited licences only when the brief asks, with a generated credits card; a Commons restriction notice, a trademark or a person, travels with the file; Pexels and Pixabay parked). Who is in the picture is a separate rule from its licence, in three tiers: a company's mark to say which company is meant and incidental signage are free; a public figure's captioned photo or a cropped screen excerpt needs a line in the plan; private people, a face beside a claim not about them and a real mark on a recreation never. Generated pictures follow the same tiers, show invented people only, and realistic ones are marked and disclosed, images from Replicate, voice, music and effects from ElevenLabs, product footage via Playwright, human footage from a phone. Each asset is sourced by what it must look like: real-looking goes to the archive first, stylised goes to generation. Samples come first: before Gate 1 only <code>samples_budget_usd</code> may be spent, on short voice, music and image samples the plan shows. Three limits in rank: the item's budget is the boss; a per-task sanity cap in <code>models.json</code> trips on a mistaken call and the plan header can raise it for one item (<code>cap_&lt;task&gt;</code>, approved with the budget); the sample rule is a habit. Instructions live in three places by lifetime: the tool's docstring is the contract the agent sees, the config entry is what the tool reads (model behind a task, price, defaults, limits), the craft skill is the method. Every generated sound is saved to the brand's sound library; reuse is listed in the plan. Every paid call appends one line to <code>work/receipts.jsonl</code>, and a new model is tested on one sample before a plan relies on it.</li>
+      <li><b>Prepare.</b> Makes media composable: frame-width working copies of any image wider than the frame (originals kept for provenance), trims of generated borders on request, speech levelled to one loudness, ducking, background removal, transcripts, face-aware reframing, contact sheets for review. Source audio is measured first, then cleaned (noise, hum, rumble, clicks), tamed (a band cut only when it spikes), levelled (per file, phrase or speaker) and placed in a scene (room, distance, side, phone) by free local tools; every step writes a new file beside the original, the numbers before and after, and an excerpt the human hears before the stem goes into a render; the narration is never placed.</li>
+      <li><b>Render</b> (inside Compose). Full size, always the next version. The piece is split at beat boundaries and drawn by several processes at once, as many as the machine reports it can carry; the soundtrack is built once from the plan by ffmpeg while the picture draws; segments are joined without re-encoding. A fix names its beats; every other beat is reused only when its frame window is unchanged since that version, a moved or new beat is drawn, other changed files are noted. Beats shorter than a second share a segment with the one before. The scene entry comes from the plan header (<code>scene:</code>) when a call names none. The habits that make segments exact (frames from the frame number alone, pictures through the renderer's own components, sound only in the plan, unique cue keys) belong to <code>craft-compose</code>. No proxy.</li>
+      <li><b>Compose.</b> One library, ours: <code>tools/remotion/mm/</code> — plumbing (timeline from words, bed with ducking, loops, look context) and one kit per register. A kit is a floor, not a ceiling: used only when the plan chose that register, forked into the item whenever the idea needs more, and a new register starts from scratch. Nothing moves into the library without the human's word. The item's scene code lives in <code>output/&lt;id&gt;/work/scene/</code> and imports shared code, never pastes it.</li>
+      <li><b>Check.</b> The tools report numbers; they never judge and never block. <code>check</code> measures the file: dark and frozen stretches, loudness, peak, silences. <code>motion</code> measures visual change per second. <code>stems</code> builds voice, music, effects and ambience from the scene's audio plan with ffmpeg, in seconds, no video, and compares their sum with the render. <code>audio_profile</code> reads the stems per second and draws the chart. <code>variety_check</code> reads the shot list and, once the plan module exports the windows, checks every footage beat against its window: the fit. Two flags on their own, because they are physics: clipping, and the stems sum off the render. Everything else is a note the agent reads against the plan's acceptance criteria and tells the human in a line; no fix and no re-render on a note. The reading rule lives once, in the <code>check</code> skill.</li>
+      <li><b>Deliver.</b> Takes the final from <code>renders/</code> and the caption from <code>copy/</code> and posts: v1 by hand in the app, v2 API upload as private then publish by hand, v3 public once platform audits are done. Writes the post line to <code>log.md</code> and the ledger.</li>
+      <li><b>Magazine.</b> One project folder. brand/ feeds Source (model ids, style refs, footage), Compose (tokens, sound kit) and Check (claims). ideas/ and planning/ are read when planning and written back after measuring. Every layer writes into output/&lt;id&gt;/, and the ledger mirrors the receipts, approvals, links between items and each asset's source, licence and model id. The engine reads all of it by path, never by brand name.</li>
+    </ul>
+  </section>
+
+  <!-- 3 · WORKFLOW -->
+  <section class="band">
+    <p class="band-title">3 · Workflow · linear, gates enforced by tools</p>
+    <div class="flow-scroll">
+      <div class="flow">
+        <div class="stage"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></div><b>Listen</b></div><i class="conn"></i><div class="stage"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></div><b>Plan</b></div><i class="conn"></i><div class="stage"><div class="ic"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.6 1 1.3 1 2.5h6c0-1.2.3-1.9 1-2.5A6 6 0 0 0 12 3z"/></svg></div><b>Ideate</b></div><i class="conn"></i><div class="stage gate"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/></svg></div><b>Gate 1</b></div><i class="conn"></i><div class="stage"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M13 7l3 3"/></svg></div><b>Draft</b></div><i class="conn"></i><div class="stage human"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/></svg></div><b>Produce</b></div><i class="conn"></i><div class="stage"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4-3 7-8 9-5-2-8-5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div><b>Check</b></div><i class="conn"></i><div class="stage gate"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/></svg></div><b>Gate 2</b></div><i class="conn"></i>
+        <div class="group"><span class="glabel">manual today · automation is the next upgrade</span><div class="stage"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 12l18-8-6 18-3-7z"/><path d="M12 15l9-11"/></svg></div><b>Publish</b></div><i class="conn"></i><div class="stage"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></div><b>Measure</b></div><i class="conn"></i><div class="stage"><div class="ic"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 3v5h-5"/></svg></div><b>Learn</b></div></div>
+      </div>
+    </div>
+    <ul class="notes">
+      <li><b>Listen.</b> Trends, mentions and whatever you dropped into <code>inbox/</code> become idea folders. When asked to fetch trends or read a reference site, the agent uses whatever fetch tools are configured, minds the context, case and procedure, and keeps the result as reference: trends to idea folders, item references to the item's <code>refs/</code>, brand material to <code>brand/</code> for your confirmation. <b>Plan.</b> An item starts from an idea folder or from a single prompt. The plan has fixed sections in order: brief, goal, audience hypotheses with the primary marked, concept with the story shape, research with sources and their fetch status, script, shot list, assets by what they must look like, characters that recur, choices for you (voice, music, look, five whole story lines, each with samples), acceptance criteria with deliberate outliers named and one standing line (no timed element runs past its window), budget with <code>samples_budget_usd</code>, open questions. A new series gets its bible first. First the agent fills what it can from brand, idea and the format skill, then asks the remaining to-the-point questions once, in one message, each with a proposed default; the answers become the brief section of the plan. It lists recent items of the same format and picks a different archetype unless the item is in a series. The weekly file in <code>planning/</code> is for the running system, not for trials. <b>Ideate.</b> Writes <code>output/&lt;id&gt;/plan.md</code>: brief, archetype, beats, assets, pipeline, cost estimate, acceptance criteria, and the campaign, series or parent item it belongs to.</li>
+      <li><b>Gate 1.</b> The human approves the week and its item plans with their budgets, and picks from the samples the plan shows. Each plan is frozen, its hash stored with the approval; a material change becomes <code>plan.v2.md</code> and returns here. <b>Draft.</b> Hook, register and copy per platform into <code>copy/</code>. <b>Produce.</b> In order: the clock the plan header names is made first (the voice, a track, a length) and does not move; the shot list becomes <code>shots.json</code> and the plan module turns the clock into windows; the fit check runs, a clip shorter than its window is fixed before anything is built; then the composition, with stills of key moments looked at before the first full render; the render tool writes every render as the next <code>vN</code> and refuses to overwrite; it splits the piece at the beats, draws them in as many processes as the machine can carry, builds the sound once from the plan and joins the result; a fix re-renders only the beats it names and reuses every beat whose window is unchanged, drawing the ones that moved; there is no proxy, since a smaller picture is not faster; the tools refuse a paid call that would cross the budget.</li>
+      <li><b>Check.</b> The plan's acceptance criteria, the engine's Check layer, claims, link lint (campaign, series and parent must exist) and repetition lookups against past items. Reports land in <code>checks/</code>: numbers, three physical flags (clipping, stems against render, a clip that runs out before its beat ends), the rest notes read against the plan. <b>Gate 2</b> is the human's decision; after a render the agent reports and stops, and a new render needs a new go.</li>
+      <li><b>Iterate in versions.</b> Everything the human reviews before Gate 2 is a numbered version, never an overwrite: <code>renders/&lt;name&gt;.vN</code>, <code>plan.vN.md</code> for changes after Gate 1, one check-report section per version. The approved <code>vN</code> is copied to the unsuffixed final at Gate 2; only that file is published.</li>
+      <li><b>Publish.</b> Manual in the app for v1, the final from <code>renders/</code> with the caption from <code>copy/</code>. <b>Measure.</b> For v1 you drop post URLs and analytics screenshots into <code>inbox/</code>; triage files them under the item's <code>results/</code> and into the ledger, one row per variant. <b>Learn.</b> Writes the outcome to <code>log.md</code>, cost per post and per thousand views to the ledger, prunes <code>work/</code> to <code>scene/</code> and receipts, and consolidates the item's corrections into <code>brand/taste.md</code>: repeats raise a count, contradictions resolve to the latest, stale singles drop, the cap holds. Graduations (plan default, automated check) are only proposed; the next Gate 1 decides.</li>
+      <li><b>After Gate 2 everything is manual for v1.</b> You post in the apps, read the numbers there, and drop URLs and screenshots into <code>inbox/</code>; the agent files them and runs Learn when asked. Automating Publish, Measure and Learn is a later step, after the platform app reviews.</li>
+      <li>Replies and engagement are handled by the human in the apps, outside this flow. Agent tokens are not metered under the Claude Code subscription; the ledger's cost line for them stays empty until the API harness is used.</li>
+    </ul>
+  </section>
+
+  <!-- 4 · HIERARCHY AND ZONES -->
+  <section class="band">
+    <p class="band-title">4 · Hierarchy and zones · what wins when files disagree, and what the agent may change</p>
+    <div class="hz">
+      <div class="tblbox">
+        <p class="th">Precedence · the human first, then kind beats everything, specific beats general, recent beats old</p>
+        <table class="tbl">
+          <tr><th>Level</th><th>Sources</th><th>Written by</th><th>Rule</th></tr>
+          <tr><td><i class="d" style="background:var(--gate)"></i>Human, live</td><td>the prompt and the answers given in this session</td><td>human</td><td>outranks every file; a conflict with a file is asked at Clarify with the file's rule as default, and the answer is recorded in the brief as an override</td></tr>
+          <tr><td><i class="d" style="background:var(--gate)"></i>Laws</td><td><code>WORKFLOW.md</code> gates, <code>claims.md</code>, licences in provenance, platform hard limits</td><td>human</td><td>never set aside by the agent on its own; only the human, per item or by editing the file</td></tr>
+          <tr><td><i class="d" style="background:var(--gate)"></i>Contracts</td><td>approved <code>plan.md</code>, approved week</td><td>agent drafts, human approves</td><td>override defaults for that item only</td></tr>
+          <tr><td><i class="d" style="background:var(--proj)"></i>Defaults</td><td><code>BRAND.md</code>, tokens, motion, voices, series and campaign files</td><td>human</td><td>a series rule beats BRAND where it is narrower</td></tr>
+          <tr><td><i class="d" style="background:var(--proj)"></i>Preferences</td><td><code>brand/taste.md</code></td><td>agent at Learn, human may edit</td><td>below defaults; a conflict with BRAND is flagged, not applied</td></tr>
+          <tr><td><i class="d" style="background:var(--proj)"></i>Proposals</td><td>idea folders, inbox contents, trend data</td><td>human drops, agent elaborates</td><td>say what, never how; an idea never beats brand or a skill</td></tr>
+          <tr><td><i class="d" style="background:var(--core)"></i>Advice</td><td><code>craft-*</code>, <code>register-*</code>, <code>format-*</code>, <code>platform-*</code>, <code>check</code> skills</td><td>core, human-owned</td><td>methods, pitfalls and costs; never the taste of one piece; defaults the idea or the human override</td></tr>
+          <tr><td><i class="d" style="background:var(--muted)"></i>References</td><td><code>brand/examples/</code>, past output</td><td>both</td><td>inspiration, never rules</td></tr>
+        </table>
+      </div>
+      <div class="tblbox">
+        <p class="th">Write zones · declared in <code>CLAUDE.md</code>, enforced by the tools and the gates</p>
+        <table class="tbl">
+          <tr><th>Zone</th><th>Paths</th><th>Agent may</th><th>Enforced by</th></tr>
+          <tr><td><i class="d" style="background:var(--gate)"></i>Read-only</td><td>root and project <code>CLAUDE.md</code>, <code>WORKFLOW.md</code>, <code>BRAND.md</code>, <code>claims.md</code>, tokens, both <code>models.json</code>, <code>results/</code></td><td>read; propose a diff and wait for yes</td><td>ask rule (a yes in the session unlocks the edit); <code>results/</code> denied outright</td></tr>
+          <tr><td><i class="d" style="background:var(--proj)"></i>Ask first</td><td><code>skills/</code>, <code>tools/</code>, <code>tools/remotion/mm/</code> (promotion only on the human's word), <code>taste.md</code> outside Learn, <code>brand/examples/</code></td><td>edit after an explicit yes in the session</td><td>ask rule</td></tr>
+          <tr><td><i class="d" style="background:var(--core)"></i>Free</td><td><code>ideas/</code>, <code>planning/</code> drafts, <code>output/&lt;id&gt;/</code> before freeze, <code>work/</code>, <code>renders/</code>, <code>checks/</code></td><td>create and edit without asking</td><td>allow rule</td></tr>
+          <tr><td><i class="d" style="background:var(--muted)"></i>Append-only</td><td><code>log.md</code>, <code>receipts.jsonl</code>, approvals</td><td>add lines, never rewrite</td><td>tools</td></tr>
+          <tr><td><i class="d" style="background:var(--gate)"></i>Frozen by event</td><td><code>plan.md</code> after Gate 1, every <code>vN</code> once the human has seen it, the approved files in <code>renders/</code> and <code>copy/</code> after Gate 2</td><td>nothing; a change is the next version</td><td>pre-edit hook reads the ledger</td></tr>
+          <tr><td><i class="d" style="background:var(--proj)"></i>Inbox</td><td><code>inbox/</code></td><td>move files out during triage, never create</td><td>ask rule on writes</td></tr>
+        </table>
+      </div>
+    </div>
+    <ul class="notes two">
+      <li><b>Laws inside skills.</b> Platform skills hold both a duration limit (a law) and "statement hooks work better" (advice). They mark which is which, or the agent treats a tip as a limit.</li>
+      <li><b>Conflicts are surfaced, not resolved silently.</b> Two sources at the same level that disagree go into the plan's open questions before Gate 1, or into the gate's question list after it.</li>
+      <li><b>When each stage reads what.</b> A stage-by-source table in <code>WORKFLOW.md</code>: Listen reads inbox and platform skills; Plan reads planning, calendar, pillars, process preferences; Ideate reads the idea folder, format catalog, taste, examples; Draft reads voice, claims, copy rules; Produce reads tokens, motion, voices, assets, craft skills; Check reads claims, platform limits, the plan's acceptance criteria, taste rules marked as checks; Learn writes taste, ideas, log, ledger.</li>
+      <li><b>Taste rules graduate only with a yes.</b> Prompt level (the agent reads it), plan level (a default acceptance criterion in every new plan), tool level (an automated check). Learn lists candidates under "Proposed" in <code>taste.md</code>; the next Gate 1 decides; a tool-level yes is a request for a check, which lands as an ask-zone diff.</li>
+      <li><b>Four enforcement layers.</b> Prose in CLAUDE.md states intent; <code>.claude/settings.json</code> maps the static zones to permission rules — the audit files (<code>log.md</code>, <code>receipts.jsonl</code>) and <code>results/</code> are denied outright, the read-only and ask-first zones prompt for the human's yes, the item workspace under <code>output/</code> is free; a pre-edit hook handles the state-dependent cases by reading the ledger (parked on the roadmap); the tools themselves refuse ledger writes outside the ledger capability, paid calls over budget, and delivery of anything but the files approved at Gate 2. The last layer is harness-independent, so deepagents inherits it.</li>
+      <li><b>Git before gates.</b> The repo is under git. A commit before every gate turns each session into a diff, which is the cheapest audit of the zones there is.</li><li><b>Config is two layers.</b> <code>tools/models.json</code> is the core: providers, models, prices, limits, verified dates. <code>brand/models.json</code> overrides it with the brand's voices, defaults, licence policy and paths. Adding a voice or a model is a config edit, never code.</li><li><b>The human's way of working.</b> Without a go the agent only answers. Taste choices (voice, music, look, story line) are presented with samples and the human picks; every other choice is the agent's and is stated in the plan. Plain words, short sentences.</li>
+    </ul>
+  </section>
+
+  <p class="foot">skills + tools reusable · projects/&lt;brand&gt;/ = brand + ideas + planning + inbox + output + ledger · prose describes the flow, tools enforce the gates and the zones</p>
+</div>
+
+<script>
+(function(){
+  // ---------- full folder tree (right of the harness diagram) ----------
+  const TREE=[
+    ['├─ CLAUDE.md','harness rules, zones, money, imports ↓'],
+    ['├─ WORKFLOW.md','stages, gates, plan sections, item folder'],
+    ['├─ .env','engine keys: the shared providers'],
+    ['├─ skills/','five kinds, reusable','core'],
+    ['│  ├─ craft-speech/  craft-sound/','materials: how to make one kind of thing'],
+    ['│  ├─ craft-image/  craft-video/',''],
+    ['│  ├─ craft-research/  craft-story/',''],
+    ['│  ├─ craft-compose/  craft-edit/',''],
+    ['│  ├─ craft-render/  craft-3d/',''],
+    ['│  ├─ register-text-native/','looks: kit + sound style'],
+    ['│  ├─ register-mixed-media/',''],
+    ['│  ├─ register-motion-comic/',''],
+    ['│  ├─ register-lowpoly-3d/',''],
+    ['│  ├─ format-tweet/','end products'],
+    ['│  ├─ format-launch-video/',''],
+    ['│  ├─ format-explainer-reel/',''],
+    ['│  ├─ format-motion-comic-episode/',''],
+    ['│  ├─ format-short-documentary/',''],
+    ['│  ├─ platform-x/  platform-youtube/','channel limits, advisory'],
+    ['│  ├─ platform-instagram/  platform-linkedin/',''],
+    ['│  ├─ check/','how to read the measuring tools'],
+    ['│  └─ remotion-*/','official Remotion docs skills'],
+    ['├─ tools/','reusable','core'],
+    ['│  ├─ server.py','the MCP server; defines every tool'],
+    ['│  ├─ eleven.py','tts, stt, music, sfx; voice from the plan'],
+    ['│  ├─ plan.py','the plan header as settings'],
+    ['│  ├─ replicate_api.py','replicate, face_crop, generate_background, upscale_image, upscale_video, remove_background_video, model_info; tasks map'],
+    ['│  ├─ stock.py','stock_search, stock_fetch'],
+    ['│  ├─ images.py','working_copy, trim, remove_background'],
+    ['│  ├─ video.py','video_frames: first, last, timed'],
+    ['│  ├─ render.py','render, stitch: parallel at beats'],
+    ['│  ├─ machine.py','cores, memory, render processes'],
+    ['│  ├─ checks.py','check, motion, audio_profile'],
+    ['│  ├─ stems.py','stems, loudness (ffmpeg, no video)'],
+    ['│  ├─ audio.py','audio_measure, clean, tame, level, marks, fit, cut, tighten, extract, master, place'],
+    ['│  ├─ variety.py','variety_check: the shot list, and the fit of footage to its windows'],
+    ['│  ├─ config.py','core + brand models.json'],
+    ['│  ├─ research.py','source_check'],
+    ['│  ├─ models.json','core config: models, prices, limits'],
+    ['│  └─ remotion/','render-ranges.mjs, the per-beat render script'],
+    ['│     └─ mm/','ours: primitives per register, lib, assets, README'],
+    ['├─ projects/','one folder per brand','proj'],
+    ['│  └─ <brand>/','the magazine'],
+    ['│     ├─ CLAUDE.md','imports brand/BRAND.md'],
+    ['│     ├─ .env  .env.example','brand-owned keys, override the root; never printed'],
+    ['│     ├─ brand/','identity'],
+    ['│     │  ├─ BRAND.md','voice, audience, pillars'],
+    ['│     │  ├─ claims.md','what we may say'],
+    ['│     │  ├─ tokens.json','colours, type, spacing, motion'],
+    ['│     │  ├─ models.json','voices by role, defaults, licence policy, paths'],
+    ['│     │  ├─ examples/','best past posts'],
+    ['│     │  ├─ taste.md','learned rules, capped'],
+    ['│     │  └─ assets/','binaries'],
+    ['│     │     ├─ logos/  fonts/',''],
+    ['│     │     ├─ audio/foley/  audio/music/','sound library, sidecars, index'],
+    ['│     │     └─ images/  video/','reusable pictures and clips; items copy from the shelf'],
+    ['│     ├─ characters/','sheets that recur across items'],
+    ['│     ├─ series/<name>/BIBLE.md','one bible per series'],
+    ['│     ├─ ideas/','optional idea bank'],
+    ['│     ├─ planning/','weeks, campaigns, series slots'],
+    ['│     ├─ inbox/','drop zone, triaged'],
+    ['│     ├─ output/',''],
+    ['│     │  └─ 0006-wells-fargo-sales-scandal/','ledger id + slug'],
+    ['│     │     ├─ plan.md  plan.vN.md','contract, frozen at Gate 1'],
+    ['│     │     ├─ log.md','gate lines = status'],
+    ['│     │     ├─ copy/','caption per platform'],
+    ['│     │     ├─ work/','scene, public, audio, images, stock'],
+    ['│     │     │  ├─ segments/  stems/','one file per beat + manifest; soundtrack from the plan'],
+    ['│     │     │  └─ receipts.jsonl  notes.md',''],
+    ['│     │     ├─ checks/','report + loudness chart per version'],
+    ['│     │     ├─ renders/','<name>.vN; approved copied unsuffixed'],
+    ['│     │     └─ results/','urls, screenshots back'],
+    ['│     └─ ledger.sqlite','index, rebuilt, not in git'],
+    ['├─ .claude/','harness one'],
+    ['├─ RESEARCH-*.md',''],
+    ['└─ DESIGN-*.md',''],
+  ];
+  const tree=document.getElementById('tree');
+  TREE.forEach(([n,a,k])=>{
+    const row=document.createElement('div'); row.className='tl';
+    const ns=document.createElement('span'); ns.className='n'+(k?'':' dim');
+    if(k){const d=document.createElement('i'); d.className='d'; d.style.background=`var(--${k})`; ns.appendChild(d);}
+    ns.appendChild(document.createTextNode(n));
+    const as=document.createElement('span'); as.className='a'; as.textContent=a;
+    row.appendChild(ns); row.appendChild(as); tree.appendChild(row);
+  });
+
+  // ---------- SVG helpers ----------
+  const NS='http://www.w3.org/2000/svg';
+  const el=(n,a,txt)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e;};
+  const chip=(g,x,y,w,label,kind)=>{
+    g.appendChild(el('rect',{class:'chip chip-'+kind,x,y,width:w,height:28,rx:14}));
+    const tc=kind==='ext'?' chip-t-ext':kind==='proj'?' chip-t-proj':'';
+    g.appendChild(el('text',{class:'chip-t'+tc,x:x+14,y:y+18},label));
+  };
+  const list=(g,x,y,w,items)=>items.forEach((it,i)=>chip(g,x,y+i*36,w,it[0],it[1]||'core'));
+
+  // harness diagram lists
+  list(document.getElementById('brand-chips'),34,284,134,[['models','proj'],['claims','proj'],['tokens','proj'],['taste','proj'],['assets/','proj']]);
+  list(document.getElementById('skill-chips'),788,284,224,[['craft-*'],['register-*'],['format-*'],['platform-*'],['check']]);
+
+  // ---------- engine diagram ----------
+  const ICON={
+    Source:'<path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4 4 0 0 1 1 8"/><path d="M12 12v9M8.5 17.5L12 21l3.5-3.5"/>',
+    Prepare:'<path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+    Compose:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5M3 17l9 5 9-5"/>',
+    Check:'<path d="M12 3l8 3v6c0 4-3 7-8 9-5-2-8-5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+    Deliver:'<path d="M3 12l18-8-6 18-3-7z"/><path d="M12 15l9-11"/>',
+    brand:'<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2s0-2 1.5-2h1.5a3 3 0 0 0 3-3A9 9 0 0 0 12 3z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="11" cy="7.5" r="1.2" fill="currentColor"/><circle cx="16" cy="8.5" r="1.2" fill="currentColor"/>',
+    ideas:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.6 1 1.3 1 2.5h6c0-1.2.3-1.9 1-2.5A6 6 0 0 0 12 3z"/>',
+    planning:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
+    output:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    ledger:'<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+    mag:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 11h6M9 15h6"/>'
+  };
+  const LAYERS=[
+    ['Source',[['find existing'],['Pexels / Pixabay','ext'],['Replicate','ext'],['ElevenLabs','ext'],['Playwright'],['phone / webcam','proj']]],
+    ['Prepare',[['ffmpeg'],['rembg'],['Real-ESRGAN'],['whisper.cpp'],['MediaPipe'],['librosa']]],
+    ['Compose',[['Remotion'],['three.js'],['GSAP'],['Lottie'],['captions'],['fonts · icons · emoji'],['D3 charts'],['render: parallel at beats'],['sound from the plan'],['ffmpeg concat']]],
+    ['Check',[['ffprobe'],['loudness'],['motion'],['stems (ffmpeg)'],['shot list'],['safe zones'],['claims · lint'],['Claude','ext'],['Gemini','ext']]],
+    ['Deliver',[['manual post  v1','proj'],['API private  v2'],['API public  v3'],['ledger write'],['X','ext'],['YouTube','ext'],['TikTok','ext'],['Instagram','ext'],['LinkedIn','ext']]],
+  ];
+  const MAG=[
+    ['brand/','brand',[['BRAND.md'],['claims'],['tokens'],['models'],['examples'],['taste.md'],['templates/'],['assets/']]],
+    ['ideas/i-<id>-<slug>/','ideas',[['idea.md'],['refs/'],['format · hook · status'],['items made from it']]],
+    ['planning/','planning',[['<week>.md'],['campaigns/'],['series/'],['slots → items']]],
+    ['output/<id>-<slug>/','output',[['plan.md'],['log.md'],['copy/'],['source/'],['work/'],['renders/'],['checks/'],['results/']]],
+    ['ledger.sqlite','ledger',[['ideas'],['items · links'],['calendar'],['posts'],['metrics'],['costs'],['approvals'],['provenance · licence']]],
+  ];
+  const svg=document.getElementById('engine');
+  const defs=el('defs'); defs.innerHTML='<marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5 0 10z"/></marker><marker id="ah3" class="mk-proj" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5 0 10z"/></marker>';
+  svg.appendChild(defs);
+  const g=el('g'); svg.appendChild(g);
+
+  const colW=248, gap=22, x0=36, top=62, colH=422;
+  g.appendChild(el('rect',{class:'bx bx-engine',x:16,y:16,width:1368,height:488,rx:14}));
+  g.appendChild(el('text',{class:'t t-core',x:36,y:44},'engine · reusable core'));
+  LAYERS.forEach(([name,items],i)=>{
+    const x=x0+i*(colW+gap);
+    g.appendChild(el('rect',{class:'bx bx-core',x,y:top,width:colW,height:colH,rx:12}));
+    const ic=el('g',{class:'ico',style:'color:var(--core)',transform:`translate(${x+14},${top+14})`}); ic.innerHTML=ICON[name]; g.appendChild(ic);
+    g.appendChild(el('text',{class:'t t-core',x:x+46,y:top+32},name));
+    list(g,x+12,top+54,colW-24,items);
+    if(i<LAYERS.length-1) g.appendChild(el('path',{class:'ln',d:`M${x+colW} ${top+28}H${x+colW+gap-2}`,'marker-end':'url(#ah2)'}));
+  });
+
+  const my=564, mh=480;
+  g.appendChild(el('rect',{class:'bx bx-proj',x:16,y:my,width:1368,height:mh,rx:14}));
+  const mi=el('g',{class:'ico',style:'color:var(--proj)',transform:`translate(34,${my+12})`}); mi.innerHTML=ICON.mag; g.appendChild(mi);
+  g.appendChild(el('text',{class:'t t-proj',x:72,y:my+30},'magazine · projects/<brand>/'));
+  const lw=249, lg=20;
+  MAG.forEach(([name,icon,items],i)=>{
+    const x=36+i*(lw+lg), y=my+48, h=mh-64;
+    g.appendChild(el('rect',{class:'bx',x,y,width:lw,height:h,rx:10}));
+    const ic=el('g',{class:'ico',style:'color:var(--proj)',transform:`translate(${x+12},${y+10})`}); ic.innerHTML=ICON[icon]; g.appendChild(ic);
+    g.appendChild(el('text',{class:'t',x:x+44,y:y+27,style:'font-size:15px'},name));
+    list(g,x+12,y+46,220,items.map(it=>[it[0],'proj']));
+    const cx=x+lw/2;
+    // brand feeds up into the engine; ideas and planning are read and written back; output and ledger are written by it
+    const up = i<=2;
+    const a = {class:'ln-thick', d: up ? `M${cx} ${my-2}V508` : `M${cx} 506V${my-4}`, 'marker-end':'url(#ah3)'};
+    if(i===1||i===2) a['marker-start']='url(#ah3)';
+    g.appendChild(el('path',a));
+  });
+  g.appendChild(el('rect',{class:'bx bx-dash',x:16,y:my+mh+20,width:1368,height:46,rx:14}));
+  const ni=el('g',{class:'ico',style:'color:var(--muted)',transform:`translate(34,${my+mh+31})`}); ni.innerHTML=ICON.mag; g.appendChild(ni);
+  g.appendChild(el('text',{class:'m',x:72,y:my+mh+48},'magazine · next brand'));
+})();
+</script>
+</body>
+</html>

@@ -19,15 +19,15 @@ CLAUDE.md             this file
 WORKFLOW.md           stages, gates, item folder, plan template, log lines
 skills/               one folder per skill, five kinds: craft-*, register-*, format-*, platform-*, check
 tools/server.py       the MCP server. The only file that defines tools. Implementation lives in the modules below.
-tools/eleven.py       tts, stt, music, sfx (ElevenLabs, paid)
+tools/eleven.py       tts, stt, music, music_upload, sfx (ElevenLabs, paid)
 tools/replicate_api.py  replicate, face_crop, generate_video, generate_background, upscale_image, upscale_video, remove_background_video, video_describe, replicate_model_info (Replicate; task tools read their model from replicate.tasks)
 tools/stock.py        stock_search, stock_fetch (Wikimedia Commons, free)
 tools/images.py       working_copy, trim, remove_background with local rembg (free)
 tools/video.py        video_frames: first, last and timed frames from a clip (free)
-tools/render.py       render, stitch (free, local; parallel at beats, sound from the plan)
+tools/render.py       render, stitch, prune_caches (free, local; parallel at beats, sound from the plan; a successful render prunes its own caches to the newest two)
 tools/machine.py      what this machine can carry: cores, memory, render processes
 tools/checks.py       check, motion, audio_profile (free, local)
-tools/stems.py        stems, loudness (ffmpeg from the audio plan, no video; free, local)
+tools/stems.py        stems, loudness (ffmpeg from the audio plan, no video; free, local; size- and disk-guarded — an oversized write is deleted on the spot)
 tools/audio.py        audio_measure, clean, tame, level, marks, fit, cut, tighten, extract, master, place (ffmpeg + numpy; free, local; every knob is the agent's)
 tools/variety.py      variety_check on a shot list (free)
 tools/config.py       loads tools/models.json and the brand override
@@ -42,6 +42,7 @@ projects/<name>/      one folder per brand; the whole projects/ folder stays out
   brand/assets/       brand files; audio/foley and audio/music are the sound library with its index
   characters/         character sheets that recur across items
   series/<name>/      one BIBLE.md per series
+  inbox/              the human's drop zone; what lands here is triaged into items by hand (the Listen stage is parked, see ROADMAP.md)
   output/NNNN-slug/   one folder per item
   ledger.sqlite       index of output/, rebuilt by tool, never edited
 ```

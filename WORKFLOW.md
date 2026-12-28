@@ -10,7 +10,7 @@ One item at a time. Stages in order. The two gates are stops: you wait for the h
    - **Brief.** The ask as the human gave it, the Clarify answers, overrides.
    - **Goal.**
    - **Audience.** The segments this is for, as hypotheses. Mark the primary one.
-   - **Concept.** Format, register, platform, and the one idea the piece carries. The story shape, picked from the menu in `craft-story` or new, and why.
+   - **Concept.** Format, register, platform, and the one idea the piece carries. The story shape, named in a line, and why. (A story-shape menu will live in `craft-story` when that craft is written — see ROADMAP.md.)
    - **Research.** Only for pieces that touch real events. A fact sheet: one line per fact, primary or secondary marked, source address with its fetch status and date from `source_check`. Dead addresses replaced by an archived copy. The script softens anything that rests on a secondary source. Photographs are checked against the dates of the events.
    - **Script.** The words, with a rough length estimate. The header's `clock` says which way the fit goes: with the voice as clock the words are free and the pictures fit them; with a length or a track as clock the words carry a budget and are cut to it here.
    - **Shot list.** One row per beat: the cue word, the device, the asset and where in it to start, and what governs the beat when it is not the voice (a clip that plays whole, text that must be read, a fixed pause). No guessed durations: a beat's length is known only once the clock exists.
@@ -20,7 +20,7 @@ One item at a time. Stages in order. The two gates are stops: you wait for the h
    - **Acceptance criteria.** Numbered, checkable. Name any outlier that is deliberate (a long silence, a dark stretch, a loud hit) so the check report lists it as on purpose, not as a fail. One line stands in every plan: no timed element runs past its window.
    - **Budget.** `budget_usd` and `samples_budget_usd`, with the samples already made and their cost. A call larger than its task's sanity cap (a long music cue, a video) is named here with its estimate, and the header raises that cap with `cap_<task>`. On a plan version written for a change: spent so far, what the change is expected to cost, and the new ceiling if it moves.
    - **Open questions.**
-   For a new series, write the bible first (template in `craft-story`); every episode plan reads it.
+   For a new series, write the bible first; every episode plan reads it. (The bible template joins `craft-story` when that craft is written.)
 
 3. **Gate 1.** Commit the repo first: the gate's diff is the cheapest audit of the zones. Then show the plan, ask for approval, wait. Record with `record_gate`. If rejected with changes, edit `plan.md` and ask again. After approval the plan is frozen.
 
@@ -37,7 +37,7 @@ One item at a time. Stages in order. The two gates are stops: you wait for the h
 
 5. **Check.** Run `check` and `motion` on the render and `audio_profile` on the stems the render built. They report numbers; three physical flags, everything else a note read against the plan (the `check` skill). Write `checks/report.md`, one section per version: the file's numbers (length, size, dimensions), dark or frozen frames, loudness and silence, unmatched cue words, the sources' fetch status, every acceptance criterion as pass, fail or deliberate, and a **Mix** section: the loudness chart, the deliberate list, and three short lines on what the voice, the music and the effects do and where they clash. Fix what is a real fail, then re-check.
 
-6. **Gate 2.** Commit the repo first, as at Gate 1. Then show the render and the report, ask for approval, wait. Record with `record_gate`. If rejected, fix, re-check, ask again. Every iteration the human sees is a new version: `renders/<name>.vN.<ext>`, `plan.vN.md` when the plan moves (with its own `budget_usd` when the budget moves), the report appended per version. The human can ask for the stems at any time. Write `work/notes.md`: what was learned, and anything you propose for the shared library (it moves only when the human says so). On approval, copy the approved `vN` to `renders/<name>.<ext>`; that unsuffixed file is the only one Publish hands over.
+6. **Gate 2.** Commit the repo first, as at Gate 1. Then show the render and the report, ask for approval, wait. Record with `record_gate`. If rejected, fix, re-check, ask again. Every iteration the human sees is a new version: `renders/<name>.vN.<ext>`, `plan.vN.md` when the plan moves (with its own `budget_usd` when the budget moves), the report appended per version. The human can ask for the stems at any time. Write `work/notes.md`: what was learned, and anything you propose for the shared library (it moves only when the human says so). On approval, copy the approved `vN` to `renders/<name>.<ext>`; that unsuffixed file is the only one Publish hands over. Caches prune themselves to the newest two versions at every render; after approval run `prune_caches keep=1` — the item is finished, one version of each cache is enough.
 
 7. **Publish.** The human posts by hand. Tell them exactly which file to post. When they report the post URL, record it with `record_gate` using gate `posted`.
 
